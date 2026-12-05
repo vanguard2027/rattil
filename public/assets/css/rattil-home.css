@@ -1,0 +1,229 @@
+.rt2 {
+        --night: #0f1b3d;
+        --night-2: #16264f;
+        --ivory: #f6f3ea;
+        --saffron: #f2b84b;
+        --saffron-deep: #b9780a;
+        --sky: #eef2fa;
+        --white: #ffffff;
+        --ink: #0f1b3d;
+        --muted: #4a5478;
+        --line: #d9e0ef;
+        --ease: cubic-bezier(.2, .7, .2, 1);
+        /* خط واحد للواجهة كلها، وخط المصحف للآية فقط */
+        --sans: 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+        --quran: 'Amiri Quran', 'Amiri', 'Traditional Arabic', serif;
+        font-family: var(--sans);
+        font-size: 1rem;
+        line-height: 1.8;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+    }
+    .rt2 *, .rt2 *::before, .rt2 *::after { box-sizing: border-box; }
+    .rt2 a { text-decoration: none; }
+    :where(.rt2) :where(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+    :where(.rt2) :where(ul, ol) { list-style: none; }
+    :where(.rt2) :where(h1, h2, h3, p) { text-wrap: balance; }
+    .rt-wrap { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 2.5rem); }
+
+    /* ---------- الأزرار ---------- */
+    .rt-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+        min-height: 3rem; padding: .6rem 1.7rem;
+        border-radius: .75rem; border: 1.5px solid transparent;
+        font: 600 1rem/1.2 var(--sans); cursor: pointer;
+        transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s;
+    }
+    .rt-btn:focus-visible, .rt-link:focus-visible { outline: 3px solid var(--saffron); outline-offset: 3px; }
+    .rt-btn svg { width: 1.1rem; height: 1.1rem; flex: none; }
+    .rt-btn-gold { background: var(--saffron); color: var(--night); }
+    .rt-btn-gold:hover { background: #f7c561; box-shadow: 0 10px 24px -12px rgba(242, 184, 75, .9); }
+    .rt-btn-night { background: var(--night); color: var(--ivory); }
+    .rt-btn-night:hover { background: var(--night-2); box-shadow: 0 10px 24px -12px rgba(15, 27, 61, .8); }
+    .rt-link { padding: .6rem .5rem; font-weight: 500; color: var(--ivory); border-bottom: 1.5px solid rgba(246, 243, 234, .35); transition: color .2s, border-color .2s; }
+    .rt-link:hover { color: var(--saffron); border-color: var(--saffron); }
+
+    /* ---------- البطل ---------- */
+    .rt-hero {
+        position: relative; overflow: hidden; isolation: isolate;
+        background: var(--night); color: var(--ivory);
+        padding-block: clamp(3rem, 8vw, 6rem);
+    }
+    .rt-hero::before {
+        content: ''; position: absolute; inset: 0; z-index: -1;
+        background:
+            radial-gradient(38rem 26rem at 10% 100%, rgba(63, 184, 168, .12), transparent 70%),
+            radial-gradient(32rem 24rem at 92% 0%, rgba(242, 184, 75, .10), transparent 70%);
+    }
+    .rt-hero-grid { display: grid; gap: 3rem; align-items: center; }
+    @media (min-width: 62rem) { .rt-hero-grid { grid-template-columns: 1.1fr 1fr; gap: 4.5rem; } }
+
+    .rt-tag { display: inline-block; margin-bottom: 1.2rem; padding: .3rem .9rem; border: 1px solid rgba(242, 184, 75, .45); border-radius: 999px; font-size: .9rem; font-weight: 500; color: var(--saffron); }
+    .rt-h1 { margin-bottom: 1.2rem; font-size: clamp(2.1rem, 5.2vw, 3.6rem); font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
+    .rt-lead { max-width: 33rem; margin-bottom: 2rem; font-size: 1.1rem; line-height: 1.9; color: rgba(246, 243, 234, .82); }
+    .rt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+    .rt-hero-copy { animation: rt-fade .8s var(--ease) both; }
+    @keyframes rt-fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- بطاقة التلاوة (اللحظة المميزة في الصفحة) ---------- */
+    .rt-mushaf {
+        margin: 0; padding: clamp(1.6rem, 3.5vw, 2.4rem) clamp(1.2rem, 3vw, 2.2rem) 1.6rem;
+        text-align: center; background: var(--night-2);
+        border: 1px solid rgba(242, 184, 75, .4); border-radius: 1.25rem;
+        box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .7);
+    }
+    .rt-basmala { padding-bottom: 1rem; margin-bottom: 1.2rem; border-bottom: 1px solid rgba(242, 184, 75, .25); font: 400 1.3rem/1.8 var(--quran); color: var(--saffron); }
+    .rt-verse { font: 400 clamp(1.7rem, 3.2vw, 2.4rem)/2.3 var(--quran); }
+    .rt-verse .w { display: inline-block; padding-inline: .1em; color: rgba(246, 243, 234, .5); cursor: pointer; transition: color .35s, text-shadow .35s; }
+    .rt-verse .w.done { color: var(--ivory); }
+    .rt-verse .w.on { color: var(--saffron); text-shadow: 0 0 24px rgba(242, 184, 75, .5); }
+    .rt-end { display: inline-grid; place-items: center; width: 2rem; height: 2rem; margin-inline-start: .3rem; border: 1.5px solid var(--saffron); border-radius: 50%; font: 400 .9rem/1 var(--quran); color: var(--saffron); vertical-align: middle; }
+    .rt-mushaf figcaption { margin-top: .8rem; font-size: .9rem; color: rgba(246, 243, 234, .7); }
+    .rt-bar { height: 3px; margin-top: 1.2rem; border-radius: 3px; background: rgba(246, 243, 234, .14); overflow: hidden; }
+    .rt-bar i { display: block; height: 100%; background: var(--saffron); transform: scaleX(0); transform-origin: right; transition: transform .8s var(--ease); }
+
+    /* ---------- عناوين الأقسام ---------- */
+    .rt-sec { padding-block: clamp(3.5rem, 8vw, 6rem); }
+    .rt-sec-head { max-width: 38rem; margin-bottom: 2.8rem; }
+    .rt-sec-head h2 { margin-bottom: .6rem; font-size: clamp(1.7rem, 3.4vw, 2.4rem); font-weight: 700; line-height: 1.4; }
+    .rt-sec-head p { font-size: 1.05rem; color: var(--muted); }
+
+    /* ---------- الأدوار ---------- */
+    .rt-roles-sec { background: var(--sky); }
+    .rt-steps-sec { background: var(--white); }
+    .rt-roles { display: grid; gap: 1.25rem; }
+    @media (min-width: 52rem) { .rt-roles { grid-template-columns: repeat(3, 1fr); } }
+    .rt-role { padding: 1.8rem 1.6rem; background: var(--white); border: 1px solid var(--line); border-radius: 1rem; }
+    .rt-role-ic { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin-bottom: 1.1rem; border-radius: .75rem; background: var(--night); color: var(--saffron); }
+    .rt-role-ic svg { width: 1.5rem; height: 1.5rem; }
+    .rt-role h3 { margin-bottom: .3rem; font-size: 1.25rem; font-weight: 700; }
+    .rt-role > p { margin-bottom: 1rem; font-size: .95rem; color: var(--muted); }
+    .rt-role li { position: relative; padding-inline-start: 1.5rem; font-size: .98rem; }
+    .rt-role li + li { margin-top: .5rem; }
+    .rt-role li::before { content: ''; position: absolute; inset-inline-start: 0; top: .6em; width: .8rem; height: .45rem; border-left: 2px solid var(--saffron-deep); border-bottom: 2px solid var(--saffron-deep); transform: rotate(-45deg) translateY(-50%); }
+
+    /* ---------- ابدأ رحلتك مع رَتِّل ---------- */
+    .rt-steps { --stepbg: var(--white); --track: var(--line); --fill: var(--saffron-deep); position: relative; display: grid; gap: 1.5rem; counter-reset: s; }
+    @media (min-width: 52rem) {
+        .rt-steps { grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+        /* خط يربط الخطوات ويمتلئ عند الوصول إليها */
+        .rt-steps::before, .rt-steps::after { content: ''; position: absolute; top: 1.6rem; inset-inline: 16.666%; height: 3px; border-radius: 3px; }
+        .rt-steps::before { background: var(--track); }
+        .rt-steps::after { background: var(--fill); transform-origin: right; transition: transform 1.3s var(--ease) .15s; }
+        .rt-js .rt-steps::after { transform: scaleX(0); }
+        .rt-js .rt-steps.in::after { transform: scaleX(1); }
+    }
+    .rt-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; counter-increment: s; }
+    .rt-step::before {
+        content: counter(s); position: relative; z-index: 1; display: grid; place-items: center; flex: none;
+        width: 3.2rem; height: 3.2rem; margin-bottom: 1.1rem; border-radius: 50%;
+        background: var(--saffron); color: var(--night); font-size: 1.25rem; font-weight: 700;
+        box-shadow: 0 0 0 .55rem var(--stepbg);
+    }
+    .rt-step-card { flex: 1; width: 100%; padding: 1.5rem 1.3rem; background: var(--sky); border: 1px solid var(--line); border-radius: 1rem; }
+    .rt-step-card svg { width: 2rem; height: 2rem; margin-bottom: .8rem; color: var(--saffron-deep); }
+    .rt-step h3 { margin-bottom: .35rem; font-size: 1.2rem; font-weight: 700; }
+    .rt-step p { max-width: 20rem; margin-inline: auto; color: var(--muted); }
+
+    /* ---------- الختام ---------- */
+    .rt-close { background: var(--night); color: var(--ivory); padding-block: clamp(3rem, 7vw, 4.5rem); }
+    .rt-close .rt-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.8rem; }
+    .rt-close h2 { margin-bottom: .3rem; font-size: clamp(1.6rem, 3.4vw, 2.3rem); font-weight: 700; line-height: 1.4; }
+    .rt-close p { color: rgba(246, 243, 234, .75); }
+
+
+    /* ---------- تأثيرات الماوس والحركة ---------- */
+    /* ظهور تدريجي عند التمرير */
+    @keyframes rt-in { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+    .rt-js [data-reveal] { opacity: 0; }
+    .rt-js [data-reveal].in { animation: rt-in .75s var(--ease) both; animation-delay: var(--d, 0s); }
+
+    @media (hover: hover) and (pointer: fine) {
+        /* توهّج يتبع المؤشر داخل قسم البطل */
+        .rt-hero::after {
+            content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+            background: radial-gradient(22rem circle at var(--mx, 70%) var(--my, 30%), rgba(242, 184, 75, .13), transparent 70%);
+            opacity: 0; transition: opacity .4s;
+        }
+        .rt-hero.is-live::after { opacity: 1; }
+
+        /* بطاقة المصحف: ميلان ثلاثي الأبعاد خفيف مع لمعة */
+        .rt-mushaf { position: relative; overflow: hidden; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out, border-color .3s; will-change: transform; }
+        .rt-mushaf::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(16rem circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, .08), transparent 70%); opacity: 0; transition: opacity .3s; }
+        .rt-mushaf.is-tilt { transition: transform .08s linear, border-color .3s; border-color: rgba(242, 184, 75, .7); }
+        .rt-mushaf.is-tilt::after { opacity: 1; }
+        .rt-verse .w:hover { color: var(--saffron); }
+
+        /* الأزرار: انجذاب نحو المؤشر ولمعة عابرة */
+        .rt-btn { translate: var(--tx, 0px) var(--ty, 0px); position: relative; overflow: hidden; }
+        .rt-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .35) 50%, transparent 65%); transform: translateX(120%); transition: transform .6s var(--ease); pointer-events: none; }
+        .rt-btn:hover::after { transform: translateX(-120%); }
+        .rt-btn svg { transition: transform .25s var(--ease); }
+        .rt-btn:hover svg { transform: translateX(-5px); }
+        .rt-link { background: linear-gradient(var(--saffron), var(--saffron)) no-repeat right bottom / 0 1.5px; transition: color .2s, background-size .3s var(--ease); border-bottom-color: rgba(246, 243, 234, .25); }
+        .rt-link:hover { background-size: 100% 1.5px; }
+
+        /* بطاقات الأدوار: إضاءة تتبع المؤشر ورفع */
+        .rt-role { position: relative; overflow: hidden; transition: transform .3s var(--ease), box-shadow .3s, border-color .3s; }
+        .rt-role::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(18rem circle at var(--x, 50%) var(--y, 0%), rgba(242, 184, 75, .18), transparent 65%); opacity: 0; transition: opacity .3s; }
+        .rt-role:hover { transform: translateY(-6px); border-color: var(--saffron); box-shadow: 0 24px 40px -26px rgba(15, 27, 61, .45); }
+        .rt-role:hover::before { opacity: 1; }
+        .rt-role-ic { transition: transform .35s var(--ease), background-color .3s, color .3s; }
+        .rt-role:hover .rt-role-ic { transform: rotate(-8deg) scale(1.1); background: var(--saffron); color: var(--night); }
+
+        /* الخطوات */
+        .rt-step-card { transition: transform .3s var(--ease), border-color .3s, box-shadow .3s; }
+        .rt-step::before { transition: transform .35s var(--ease); }
+        .rt-step:hover::before { transform: scale(1.12) rotate(-6deg); }
+        .rt-step:hover .rt-step-card { transform: translateY(-5px); border-color: var(--saffron); box-shadow: 0 22px 36px -26px rgba(0, 0, 0, .6); }
+    }
+
+
+    /* ---------- الإطار الثابت: الإطار يبقى والعناصر تتحرك مع التمرير ---------- */
+    .rt-dots { display: none; }
+    .rt-pinned .rt-stage { position: relative; height: 360vh; }
+    .rt-pinned .rt-pin {
+        position: sticky; top: 0; height: 100vh; overflow: hidden; isolation: isolate;
+        background: var(--night); color: var(--ivory);
+    }
+    .rt-pinned .rt-pin::before {
+        content: ''; position: absolute; inset: 0; z-index: -1;
+        background:
+            radial-gradient(38rem 26rem at 10% 100%, rgba(63, 184, 168, .12), transparent 70%),
+            radial-gradient(32rem 24rem at 92% 0%, rgba(242, 184, 75, .10), transparent 70%);
+    }
+    .rt-pinned .rt-frame {
+        position: absolute; inset: 1rem; z-index: 3; pointer-events: none;
+        border: 1px solid rgba(242, 184, 75, .45); border-radius: 1.25rem;
+        box-shadow: inset 0 0 0 .4rem var(--night), inset 0 0 0 calc(.4rem + 1px) rgba(242, 184, 75, .16);
+    }
+    .rt-pinned .rt-scene {
+        position: absolute; inset: 0; display: flex; align-items: center;
+        padding-block: 0; background: transparent; color: var(--ivory);
+        opacity: var(--o, 0); will-change: opacity;
+    }
+    .rt-pinned .rt-scene > .rt-wrap { padding-block: 3.2rem; }
+    .rt-pinned .rt-hero::before { display: none; }
+    .rt-pinned .rt-scene [data-k] { translate: 0 calc(var(--y, 0vh) * (1 - var(--k, 0) * .07)); will-change: translate; }
+    .rt-pinned .rt-hero-copy { animation: none; }
+
+    /* مشاهد القسمين الثاني والثالث على الخلفية الداكنة */
+    .rt-pinned .rt-sec-head { margin-bottom: 1.8rem; }
+    .rt-pinned .rt-sec-head p, .rt-pinned .rt-step p, .rt-pinned .rt-role > p { color: rgba(246, 243, 234, .72); }
+    .rt-pinned .rt-role { padding: 1.4rem 1.4rem; background: rgba(255, 255, 255, .05); border-color: rgba(242, 184, 75, .28); }
+    .rt-pinned .rt-role-ic { background: var(--saffron); color: var(--night); }
+    .rt-pinned .rt-role li::before { border-color: var(--saffron); }
+    .rt-pinned .rt-role:hover { border-color: var(--saffron); box-shadow: 0 24px 40px -26px rgba(0, 0, 0, .7); }
+    .rt-pinned .rt-steps { --stepbg: var(--night); --track: rgba(242, 184, 75, .22); --fill: var(--saffron); }
+    .rt-pinned .rt-step-card { background: rgba(255, 255, 255, .05); border-color: rgba(242, 184, 75, .28); }
+    .rt-pinned .rt-step-card svg { color: var(--saffron); }
+
+    /* نقاط التنقل بين المشاهد */
+    .rt-pinned .rt-dots { display: flex; flex-direction: column; gap: .8rem; position: absolute; inset-inline-start: 2.1rem; top: 50%; translate: 0 -50%; z-index: 4; }
+    .rt-dots button { width: .7rem; height: .7rem; padding: 0; border: 1.5px solid var(--saffron); border-radius: 999px; background: transparent; cursor: pointer; transition: height .3s var(--ease), background-color .3s; }
+    .rt-dots button.on { height: 1.9rem; background: var(--saffron); }
+    .rt-dots button:focus-visible { outline: 3px solid var(--saffron); outline-offset: 3px; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rt2 *, .rt2 *::before, .rt2 *::after { animation: none !important; transition: none !important; }
+    }

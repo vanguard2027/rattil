@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Teacher;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+class TeacherController extends Controller
+{
+    public function trashed(): View
+    {
+        $teachers = Teacher::onlyTrashed()->with(['user', 'circles'])->latest('deleted_at')->paginate(15);
+        return view('admin.teachers.trashed', compact('teachers'));
+    }
+
+    public function restore(int $teacher): RedirectResponse
+    {
+        $record = Teacher::onlyTrashed()->with('user')->findOrFail($teacher);
+        DB::transaction(function () use ($record) {
+            $record->restore();
+            $record->user->update(['is_active' => true]);
+        });
+        return redirect()->route('admin.teachers.trashed')->with('status', 'تمت استعادة ملف المحفّظ وتفعيل حسابه.');
+    }
+
+    public function index(Request $request): View
+    {
+        $teachers = Teacher::with(['user', 'circles'])->when($request->filled('q'), fn ($query) => $query->whereHas('user', fn ($users) => $users->where('name', 'like', '%'.$request->q.'%')->orWhere('username', 'like', '%'.$request->q.'%')))->latest()->paginate(15)->withQueryString();
+        return view('admin.teachers.index', compact('teachers'));
+    }
+
+    public function create(): View { return view('admin.teachers.form', ['teacher' => new Teacher, 'editing' => false]); }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
+        DB::transaction(function () use ($data) {
+            $user = User::create(['name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_TEACHER, 'is_active' => true]);
+            $user->teacher()->create(collect($data)->only(['phone', 'qualification', 'notes'])->all());
+        });
+        return redirect()->route('admin.teachers.index')->with('status', 'تمت إضافة المحفّظ وحسابه.');
+    }
+
+    public function edit(Teacher $teacher): View { return view('admin.teachers.form', ['teacher' => $teacher->load('user'), 'editing' => true]); }
+
+    public function update(Request $request, Teacher $teacher): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
+        DB::transaction(function () use ($data, $teacher) {
+            $teacher->user->update(collect($data)->only(['name', 'username'])->all() + ['is_active' => (bool) ($data['is_active'] ?? false)]);
+            if (! empty($data['password'])) $teacher->user->update(['password' => $data['password']]);
+            $teacher->update(collect($data)->only(['phone', 'qualification', 'notes'])->all());
+        });
+        return redirect()->route('admin.teachers.index')->with('status', 'تم تحديث بيانات المحفّظ.');
+    }
+
+    public function destroy(Teacher $teacher): RedirectResponse
+    {
+        DB::transaction(function () use ($teacher) {
+            $teacher->user->update(['is_active' => false]);
+            $teacher->delete();
+        });
+        return back()->with('status', 'تم إيقاف حساب المحفّظ وأرشفة ملفه.');
+    }
+}

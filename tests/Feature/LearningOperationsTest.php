@@ -1,0 +1,186 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AttendanceAdjustment;
+use App\Models\AttendanceRecord;
+use App\Models\Circle;
+use App\Models\ClassSession;
+use App\Models\Course;
+use App\Models\CourseEnrollment;
+use App\Models\MemorizationRecord;
+use App\Models\Student;
+use App\Models\Teacher;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class LearningOperationsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function account(string $role, string $username): User
+    {
+        return User::factory()->create(['role' => $role, 'username' => $username]);
+    }
+
+    private function student(string $username = 'student-one'): Student
+    {
+        $user = $this->account(User::ROLE_STUDENT, $username);
+        return Student::create(['user_id' => $user->id]);
+    }
+
+    private function teacher(string $username = 'teacher-one'): Teacher
+    {
+        $user = $this->account(User::ROLE_TEACHER, $username);
+        return Teacher::create(['user_id' => $user->id]);
+    }
+
+    public function test_admin_can_create_student_and_teacher_accounts(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-one');
+        $this->actingAs($admin)->post(route('admin.students.store'), ['name' => 'طالب تجريبي', 'username' => 'student-new', 'password' => 'secret-pass-123'])->assertRedirect(route('admin.students.index'));
+        $this->assertDatabaseHas('users', ['username' => 'student-new', 'role' => 'student']);
+        $this->assertDatabaseHas('students', ['user_id' => User::where('username', 'student-new')->value('id')]);
+
+        $this->post(route('admin.teachers.store'), ['name' => 'محفّظ تجريبي', 'username' => 'teacher-new', 'password' => 'secret-pass-123'])->assertRedirect(route('admin.teachers.index'));
+        $this->assertDatabaseHas('users', ['username' => 'teacher-new', 'role' => 'teacher']);
+    }
+
+    public function test_student_birth_date_allows_today_and_future_date_has_an_arabic_error(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-birthdate');
+        $this->actingAs($admin)->post(route('admin.students.store'), [
+            'name' => 'طالب اليوم', 'username' => 'student-today', 'password' => 'long-password-123', 'birth_date' => today()->toDateString(),
+        ])->assertRedirect(route('admin.students.index'));
+        $this->assertDatabaseHas('students', ['user_id' => User::where('username', 'student-today')->value('id')]);
+
+        $this->from(route('admin.students.create'))->post(route('admin.students.store'), [
+            'name' => 'طالب المستقبل', 'username' => 'student-future', 'password' => 'long-password-123', 'birth_date' => today()->addDay()->toDateString(),
+        ])->assertRedirect(route('admin.students.create'))->assertSessionHasErrors('birth_date');
+        $this->get(route('admin.students.create'))->assertSee('يجب أن يكون تاريخ الميلاد');
+    }
+
+    public function test_student_transfer_closes_old_enrollment_and_keeps_transfer_history(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-transfer');
+        $student = $this->student('student-transfer');
+        $first = Circle::create(['name' => 'الحلقة الأولى', 'is_active' => true]);
+        $second = Circle::create(['name' => 'الحلقة الثانية', 'is_active' => true]);
+        $today = now()->toDateString();
+
+        $this->actingAs($admin)->post(route('admin.circles.enrollments.store', $first), ['student_id' => $student->id, 'started_at' => $today])->assertSessionHasNoErrors();
+        $transferDate = now()->addDay()->toDateString();
+        $this->post(route('admin.circles.enrollments.store', $second), ['student_id' => $student->id, 'started_at' => $transferDate, 'reason' => 'تغيير الموعد'])->assertSessionHasNoErrors();
+
+        $oldEnrollment = $student->enrollments()->where('circle_id', $first->id)->firstOrFail();
+        $this->assertSame('transferred', $oldEnrollment->status);
+        $this->assertSame(now()->toDateString(), $oldEnrollment->ended_at->toDateString());
+        $newEnrollment = $student->enrollments()->where('circle_id', $second->id)->firstOrFail();
+        $this->assertSame('active', $newEnrollment->status);
+        $this->assertSame($transferDate, $newEnrollment->started_at->toDateString());
+        $this->assertDatabaseHas('circle_transfers', ['student_id' => $student->id, 'from_circle_id' => $first->id, 'to_circle_id' => $second->id]);
+    }
+
+    public function test_attendance_is_only_written_on_approval_and_admin_corrections_are_audited(): void
+    {
+        $teacher = $this->teacher('teacher-attendance');
+        $student = $this->student('student-attendance');
+        $circle = Circle::create(['name' => 'حلقة الاختبار', 'teacher_id' => $teacher->id, 'is_active' => true]);
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-attendance');
+        $date = now()->toDateString();
+        $student->enrollments()->create(['circle_id' => $circle->id, 'started_at' => $date, 'status' => 'active', 'created_by' => $admin->id]);
+        $session = ClassSession::create(['circle_id' => $circle->id, 'session_date' => $date, 'status' => 'draft']);
+
+        $this->actingAs($teacher->user);
+        $this->get(route('attendance.show', $session))->assertOk();
+        $this->assertDatabaseCount('attendance_records', 0);
+        $this->post(route('attendance.approve', $session), ['attendance' => [$student->id => 'absent']])->assertRedirect(route('attendance.show', $session));
+        $this->assertDatabaseHas('attendance_records', ['class_session_id' => $session->id, 'student_id' => $student->id, 'status' => 'absent']);
+        $this->assertDatabaseHas('class_sessions', ['id' => $session->id, 'status' => 'approved']);
+
+        $this->actingAs($admin)->post(route('attendance.correct', $session), ['attendance' => [AttendanceRecord::first()->id => 'present'], 'reason' => 'تصحيح بعد مراجعة كشف الحضور'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('attendance_records', ['class_session_id' => $session->id, 'student_id' => $student->id, 'status' => 'present']);
+        $this->assertDatabaseHas('attendance_adjustments', ['attendance_record_id' => AttendanceRecord::first()->id, 'old_status' => 'absent', 'new_status' => 'present', 'changed_by' => $admin->id]);
+        $this->assertSame(1, AttendanceAdjustment::count());
+    }
+
+    public function test_course_enrollment_and_memorization_records_are_saved(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-learning');
+        $student = $this->student('student-learning');
+        $teacher = $this->teacher('teacher-learning');
+        $course = Course::create(['name' => 'دورة تجريبية', 'status' => 'planned']);
+
+        $this->actingAs($admin)->post(route('admin.courses.enrollments.store', $course), ['student_id' => $student->id, 'enrolled_at' => now()->toDateString()])->assertSessionHasNoErrors();
+        $this->assertSame(1, CourseEnrollment::count());
+        $this->post(route('memorization.store'), ['student_id' => $student->id, 'teacher_id' => $teacher->id, 'recited_at' => now()->toDateString(), 'record_type' => 'revision', 'surah' => 'البقرة', 'from_ayah' => 1, 'to_ayah' => 5, 'amount' => 'نصف صفحة'])->assertRedirect(route('memorization.index'));
+        $this->assertSame(1, MemorizationRecord::count());
+    }
+
+    public function test_teacher_cannot_access_admin_data_or_reports(): void
+    {
+        $teacher = $this->teacher('teacher-scope');
+        $this->actingAs($teacher->user)->get(route('admin.students.index'))->assertForbidden();
+        $this->get(route('admin.reports.index'))->assertForbidden();
+    }
+
+    public function test_report_filters_and_summarizes_approved_attendance(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-report');
+        $student = $this->student('student-report');
+        $circle = Circle::create(['name' => 'حلقة التقرير', 'is_active' => true]);
+        $today = now()->toDateString();
+        $yesterday = now()->copy()->subDay()->toDateString();
+        foreach ([['present', $today], ['absent', $yesterday]] as [$status, $date]) {
+            $session = ClassSession::create(['circle_id' => $circle->id, 'session_date' => $date, 'status' => 'approved', 'approved_by' => $admin->id, 'approved_at' => now()]);
+            AttendanceRecord::create(['class_session_id' => $session->id, 'student_id' => $student->id, 'status' => $status]);
+        }
+
+        $this->assertSame(2, ClassSession::count());
+        $this->actingAs($admin)->get(route('admin.reports.index', ['from' => $yesterday, 'to' => $today]))
+            ->assertOk()->assertSee($student->user->name)->assertSee('50.0');
+    }
+
+    public function test_archived_student_can_be_restored_and_reactivated(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-restore');
+        $student = $this->student('student-restore');
+
+        $this->actingAs($admin)->delete(route('admin.students.destroy', $student))->assertRedirect();
+        $this->assertSoftDeleted('students', ['id' => $student->id]);
+        $this->assertDatabaseHas('users', ['id' => $student->user_id, 'is_active' => false]);
+        $this->get(route('admin.students.trashed'))->assertOk();
+        $this->post(route('admin.students.restore', $student->id))->assertRedirect(route('admin.students.trashed'));
+        $this->assertDatabaseHas('students', ['id' => $student->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('users', ['id' => $student->user_id, 'is_active' => true]);
+    }
+
+    public function test_management_and_dashboard_pages_render_for_their_roles(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-pages');
+        $teacher = $this->teacher('teacher-pages');
+        $student = $this->student('student-pages');
+        $circle = Circle::create(['name' => 'حلقة الصفحات', 'teacher_id' => $teacher->id, 'is_active' => true]);
+        $student->enrollments()->create(['circle_id' => $circle->id, 'started_at' => now()->toDateString(), 'status' => 'active', 'created_by' => $admin->id]);
+        $course = Course::create(['name' => 'دورة الصفحات', 'status' => 'planned']);
+        $session = ClassSession::create(['circle_id' => $circle->id, 'session_date' => now()->toDateString(), 'status' => 'draft']);
+
+        $this->actingAs($admin);
+        foreach ([
+            route('admin.dashboard'), route('admin.students.index'), route('admin.students.create'), route('admin.students.edit', $student),
+            route('admin.teachers.index'), route('admin.teachers.create'), route('admin.teachers.edit', $teacher),
+            route('admin.circles.index'), route('admin.circles.create'), route('admin.circles.show', $circle), route('admin.circles.edit', $circle),
+            route('admin.courses.index'), route('admin.courses.create'), route('admin.courses.show', $course), route('admin.courses.edit', $course),
+            route('attendance.index'), route('attendance.create'), route('attendance.show', $session), route('memorization.index'), route('memorization.create'), route('admin.reports.index'),
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
+
+        $this->actingAs($teacher->user)->get(route('teacher.dashboard'))->assertOk();
+        $this->get(route('teacher.circles.index'))->assertOk();
+        $this->get(route('teacher.circles.show', $circle))->assertOk();
+        $this->get(route('teacher.students.show', $student))->assertOk();
+        $this->actingAs($student->user)->get(route('student.dashboard'))->assertOk();
+    }
+}

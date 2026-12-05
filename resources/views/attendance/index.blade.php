@@ -1,0 +1,6 @@
+@extends('layouts.dashboard')
+@section('title', 'الحضور والغياب')
+@section('content')
+<div class="page-heading"><div><h2>سجلات الحضور</h2><p>لا تُحفظ حالات الطلاب في قاعدة البيانات إلا عند اعتماد سجل الحصة.</p></div><a href="{{ route('attendance.create') }}" class="btn btn-brand">فتح سجل حصة</a></div>
+<div class="data-panel"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>التاريخ</th><th>الحلقة</th><th>المحفّظ</th><th>الحالة</th><th>اعتمدها</th><th></th></tr></thead><tbody>@forelse($sessions as $session)<tr><td>{{ $session->session_date->format('Y-m-d') }}</td><td>{{ $session->circle->name }}</td><td>{{ $session->circle->teacher?->user?->name ?: '—' }}</td><td><span class="status-pill {{ $session->status === 'approved' ? 'status-on' : 'status-pending' }}">{{ $session->status === 'approved' ? 'معتمدة' : 'مسودة' }}</span></td><td>{{ $session->approver?->name ?: '—' }}</td><td><a class="btn btn-sm btn-outline-brand" href="{{ route('attendance.show', $session) }}">{{ $session->status === 'approved' ? 'عرض السجل' : 'متابعة' }}</a></td></tr>@empty<tr><td colspan="6" class="empty-row">لا توجد سجلات بعد.</td></tr>@endforelse</tbody></table></div>{{ $sessions->links() }}</div>
+@endsection
