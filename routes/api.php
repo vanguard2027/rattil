@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AdminApiController;
 use App\Http\Controllers\Api\V1\AuthApiController;
+use App\Http\Controllers\Api\V1\DatabaseSyncController;
 use App\Http\Controllers\Api\V1\OperationsApiController;
 use App\Http\Controllers\Api\V1\StudentApiController;
 use App\Http\Controllers\Api\V1\StudentPortalApiController;
@@ -21,6 +22,10 @@ Route::prefix('v1')->group(function () {
 
     // Unified multi-role Auth endpoints
     Route::post('/auth/login', [AuthApiController::class, 'login'])->middleware('throttle:login');
+
+    // Local <-> hosting database sync (shared-secret protected, no user auth)
+    Route::get('/internal/db-sync/export', [DatabaseSyncController::class, 'export'])->middleware('throttle:30,1');
+    Route::post('/internal/db-sync/import', [DatabaseSyncController::class, 'import'])->middleware('throttle:30,1');
 
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/auth/logout', [AuthApiController::class, 'logout']);

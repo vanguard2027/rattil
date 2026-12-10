@@ -5,7 +5,7 @@
 @section('content')
 <div class="page-heading">
     <div><h2>{{ $student->user->name }}</h2><p>تفاصيل الملف والرسائل المرسلة لحساب الطالب.</p></div>
-    <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('admin.students.index') }}">قائمة الطلاب</a><a class="btn btn-brand" href="{{ route('admin.students.edit', $student) }}">تعديل البيانات</a></div>
+    <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('admin.students.index') }}">قائمة الطلاب</a><a class="btn btn-brand" href="{{ route('admin.students.edit', $student) }}">تعديل البيانات</a><form method="POST" action="{{ route('admin.students.destroy', $student) }}" onsubmit="return confirm('أرشفة الطالب وإيقاف حسابه؟ ستبقى سجلاته محفوظة ويمكن استعادته من الأرشيف.')">@csrf @method('DELETE')<button class="btn btn-outline-danger">أرشفة الطالب</button></form></div>
 </div>
 
 <div class="row g-4">

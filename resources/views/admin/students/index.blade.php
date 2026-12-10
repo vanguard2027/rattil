@@ -24,6 +24,7 @@
             <td><div class="student-actions">
                 <a class="btn btn-sm btn-outline-brand" href="{{ route('admin.students.show', $student) }}">التفاصيل</a>
                 @if($whatsappUrl)<a class="btn btn-sm btn-outline-secondary" href="{{ $whatsappUrl }}" target="_blank" rel="noopener">واتساب</a>@else<button class="btn btn-sm btn-outline-secondary" type="button" disabled title="أضف رقم ولي الأمر أولًا">واتساب</button>@endif
+                <form method="POST" action="{{ route('admin.students.destroy', $student) }}" onsubmit="return confirm('أرشفة الطالب وإيقاف حسابه؟ ستبقى سجلاته محفوظة ويمكن استعادته من الأرشيف.')" style="display:inline">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">أرشفة الطالب</button></form>
             </div></td>
         </tr>
     @empty

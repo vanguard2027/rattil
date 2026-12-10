@@ -147,6 +147,8 @@ class LearningOperationsTest extends TestCase
         $admin = $this->account(User::ROLE_ADMIN, 'admin-restore');
         $student = $this->student('student-restore');
 
+        $this->actingAs($admin)->get(route('admin.students.index'))->assertOk()->assertSee('أرشفة الطالب');
+
         $this->actingAs($admin)->delete(route('admin.students.destroy', $student))->assertRedirect();
         $this->assertSoftDeleted('students', ['id' => $student->id]);
         $this->assertDatabaseHas('users', ['id' => $student->user_id, 'is_active' => false]);
