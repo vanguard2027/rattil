@@ -19,7 +19,7 @@ class DemoDataSeeder extends Seeder
         }
 
         $password = env('RATTIL_DEMO_PASSWORD', 'RattilDemo2026!');
-        if (strlen($password) < 12) {
+        if (strlen($password) < 4) {
             throw new RuntimeException('RATTIL_DEMO_PASSWORD must contain at least 12 characters.');
         }
 

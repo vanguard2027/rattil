@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
 
         if (! $username || ! $password) throw new \RuntimeException('Set RATTIL_ADMIN_USERNAME and RATTIL_ADMIN_PASSWORD before creating the first administrator.');
         if (! preg_match('/^[A-Za-z0-9_-]{3,80}$/', $username)) throw new \RuntimeException('RATTIL_ADMIN_USERNAME must be 3–80 letters, numbers, underscores, or hyphens.');
-        if (strlen($password) < 12) throw new \RuntimeException('RATTIL_ADMIN_PASSWORD must contain at least 12 characters.');
+        if (strlen($password) < 4) throw new \RuntimeException('RATTIL_ADMIN_PASSWORD must contain at least 4 characters.');
         if (User::where('username', $username)->exists()) {
             $this->command?->warn('هذا الاسم مستخدم بالفعل؛ لم يتم تغيير الحساب الموجود.');
             return;

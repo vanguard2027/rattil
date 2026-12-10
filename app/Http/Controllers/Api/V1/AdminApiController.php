@@ -139,7 +139,7 @@ class AdminApiController extends Controller
         $data = $request->validate([
             'name' => ['nullable', 'string', 'max:255'],
             'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:12'],
+            'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/],
             'phone' => ['nullable', 'string', 'max:30'],
             'guardian_phone' => ['nullable', 'string', 'max:30'],
             'guardian_phone_country_code' => ['nullable', 'in:+972,+970'],
@@ -183,7 +183,7 @@ class AdminApiController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$student->user_id],
-            'password' => ['nullable', 'string', 'min:12'],
+            'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/],
             'phone' => ['nullable', 'string', 'max:30'],
             'guardian_phone' => ['nullable', 'string', 'max:30'],
             'guardian_phone_country_code' => ['nullable', 'in:+972,+970'],
@@ -287,7 +287,7 @@ class AdminApiController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:12'],
+            'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/],
             'phone' => ['nullable', 'string', 'max:30'],
             'qualification' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -314,7 +314,7 @@ class AdminApiController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id],
-            'password' => ['nullable', 'string', 'min:12'],
+            'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/],
             'phone' => ['nullable', 'string', 'max:30'],
             'qualification' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],

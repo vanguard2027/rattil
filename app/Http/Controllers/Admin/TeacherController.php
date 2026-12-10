@@ -38,7 +38,7 @@ class TeacherController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
         DB::transaction(function () use ($data) {
             $user = User::create(['name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_TEACHER, 'is_active' => true]);
             $user->teacher()->create(collect($data)->only(['phone', 'qualification', 'notes'])->all());
@@ -50,7 +50,7 @@ class TeacherController extends Controller
 
     public function update(Request $request, Teacher $teacher): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
         DB::transaction(function () use ($data, $teacher) {
             $teacher->user->update(collect($data)->only(['name', 'username'])->all() + ['is_active' => (bool) ($data['is_active'] ?? false)]);
             if (! empty($data['password'])) $teacher->user->update(['password' => $data['password']]);
