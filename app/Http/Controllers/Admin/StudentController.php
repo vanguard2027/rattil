@@ -130,6 +130,7 @@ class StudentController extends Controller
         $maxAyah = $surahs[$request->input('current_surah')] ?? 286;
 
         $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'],
             'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -150,7 +151,7 @@ class StudentController extends Controller
 
         DB::transaction(function () use ($data) {
             $user = User::create([
-                'name' => $data['username'],
+                'name' => $data['name'],
                 'username' => $data['username'],
                 'password' => $data['password'],
                 'role' => User::ROLE_STUDENT,
@@ -180,7 +181,11 @@ class StudentController extends Controller
 
     public function show(Student $student): View
     {
-        $student->load(['user', 'activeEnrollment.circle', 'messages' => fn ($query) => $query->with('sender')->latest()]);
+        $student->load([
+            'user', 'activeEnrollment.circle',
+            'messages' => fn ($query) => $query->with('sender')->latest(),
+            'transfers' => fn ($query) => $query->with(['fromCircle', 'toCircle'])->latest('transferred_at'),
+        ]);
 
         return view('admin.students.show', compact('student'));
     }

@@ -22,12 +22,13 @@
     <button type="button" class="btn btn-outline-danger" id="clearSelection">إلغاء التحديد</button>
 </div>
 <div class="data-panel students-panel"><div class="table-responsive"><table class="table align-middle students-table">
-    <thead><tr><th style="width:36px"><input type="checkbox" id="selectAllStudents" aria-label="تحديد كل طلاب هذه الصفحة"></th><th>الطالب</th><th>المرحلة</th><th>اسم المستخدم</th><th>الحلقة</th><th>الحساب</th><th>الإجراءات</th></tr></thead>
+    <thead><tr><th style="width:36px"><input type="checkbox" id="selectAllStudents" aria-label="تحديد كل طلاب هذه الصفحة"></th><th style="width:48px">#</th><th>الطالب</th><th>المرحلة</th><th>اسم المستخدم</th><th>الحلقة</th><th>الحساب</th><th>الإجراءات</th></tr></thead>
     <tbody>
     @forelse ($students as $student)
         @php($whatsappUrl = $student->guardian_whatsapp_url)
         <tr>
             <td><input type="checkbox" class="student-check" value="{{ $student->id }}" data-name="{{ $student->user->name }}" data-whatsapp="{{ $student->guardian_whatsapp_number }}" aria-label="تحديد {{ $student->user->name }}"></td>
+            <td>{{ ($students->firstItem() ?? 1) + $loop->index }}</td>
             <td><strong class="student-name">{{ $student->user->name }}</strong></td>
             <td><span class="status-pill {{ $student->education_stage ? 'status-on' : 'status-off' }}">{{ ['primary' => 'ابتدائي', 'intermediate' => 'إعدادي', 'secondary' => 'ثانوي'][$student->education_stage] ?? 'غير محددة' }}</span></td>
             <td><span class="student-username" dir="ltr">{{ $student->user->username }}</span></td>
@@ -40,7 +41,7 @@
             </div></td>
         </tr>
     @empty
-        <tr><td colspan="7" class="empty-row">لا توجد ملفات طلاب بعد.</td></tr>
+        <tr><td colspan="8" class="empty-row">لا توجد ملفات طلاب بعد.</td></tr>
     @endforelse
     </tbody>
     </table></div>{{ $students->links() }}</div>

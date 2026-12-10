@@ -20,6 +20,7 @@ class Student extends Model
     public function attendanceRecords(): HasMany { return $this->hasMany(AttendanceRecord::class); }
     public function memorizationRecords(): HasMany { return $this->hasMany(MemorizationRecord::class); }
     public function messages(): HasMany { return $this->hasMany(StudentMessage::class); }
+    public function transfers(): HasMany { return $this->hasMany(CircleTransfer::class); }
 
     public function getGuardianWhatsappNumberAttribute(): ?string
     {

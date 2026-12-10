@@ -33,7 +33,15 @@ class CourseController extends Controller
             ->orderBy('id')->get();
         return view('admin.courses.show', compact('course', 'students'));
     }
-    public function destroy(Course $course): RedirectResponse { $course->update(['status' => 'cancelled']); return redirect()->route('admin.courses.index')->with('status', 'تم إلغاء الدورة مع الاحتفاظ بسجلاتها.'); }
+    public function destroy(Course $course): RedirectResponse
+    {
+        DB::transaction(function () use ($course) {
+            DB::table('course_enrollments')->where('course_id', $course->id)->delete();
+            $course->forceDelete();
+        });
+
+        return redirect()->route('admin.courses.index')->with('status', 'تم حذف الدورة نهائياً مع سجلات تسجيلها.');
+    }
 
     private function validated(Request $request): array
     {
@@ -47,6 +55,10 @@ class CourseController extends Controller
 
     public function enroll(Request $request, Course $course): RedirectResponse
     {
+        if ($request->filled('student_id') && ! $request->filled('student_ids')) {
+            $request->merge(['student_ids' => [$request->input('student_id')]]);
+        }
+
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
             'student_ids.*' => ['required', 'integer', 'distinct', Rule::exists('students', 'id')->whereNull('deleted_at')],

@@ -39,11 +39,11 @@ class LearningOperationsTest extends TestCase
     public function test_admin_can_create_student_and_teacher_accounts(): void
     {
         $admin = $this->account(User::ROLE_ADMIN, 'admin-one');
-        $this->actingAs($admin)->post(route('admin.students.store'), ['name' => 'طالب تجريبي', 'username' => 'student-new', 'password' => 'secret-pass-123'])->assertRedirect(route('admin.students.index'));
+        $this->actingAs($admin)->post(route('admin.students.store'), ['name' => 'طالب تجريبي', 'username' => 'student-new', 'password' => '1234'])->assertRedirect(route('admin.students.index'));
         $this->assertDatabaseHas('users', ['username' => 'student-new', 'role' => 'student']);
         $this->assertDatabaseHas('students', ['user_id' => User::where('username', 'student-new')->value('id')]);
 
-        $this->post(route('admin.teachers.store'), ['name' => 'محفّظ تجريبي', 'username' => 'teacher-new', 'password' => 'secret-pass-123'])->assertRedirect(route('admin.teachers.index'));
+        $this->post(route('admin.teachers.store'), ['name' => 'محفّظ تجريبي', 'username' => 'teacher-new', 'password' => '1234'])->assertRedirect(route('admin.teachers.index'));
         $this->assertDatabaseHas('users', ['username' => 'teacher-new', 'role' => 'teacher']);
     }
 
@@ -51,12 +51,12 @@ class LearningOperationsTest extends TestCase
     {
         $admin = $this->account(User::ROLE_ADMIN, 'admin-birthdate');
         $this->actingAs($admin)->post(route('admin.students.store'), [
-            'name' => 'طالب اليوم', 'username' => 'student-today', 'password' => 'long-password-123', 'birth_date' => today()->toDateString(),
+            'name' => 'طالب اليوم', 'username' => 'student-today', 'password' => '1234', 'birth_date' => today()->toDateString(),
         ])->assertRedirect(route('admin.students.index'));
         $this->assertDatabaseHas('students', ['user_id' => User::where('username', 'student-today')->value('id')]);
 
         $this->from(route('admin.students.create'))->post(route('admin.students.store'), [
-            'name' => 'طالب المستقبل', 'username' => 'student-future', 'password' => 'long-password-123', 'birth_date' => today()->addDay()->toDateString(),
+            'name' => 'طالب المستقبل', 'username' => 'student-future', 'password' => '1234', 'birth_date' => today()->addDay()->toDateString(),
         ])->assertRedirect(route('admin.students.create'))->assertSessionHasErrors('birth_date');
         $this->get(route('admin.students.create'))->assertSee('يجب أن يكون تاريخ الميلاد');
     }
@@ -271,5 +271,58 @@ class LearningOperationsTest extends TestCase
         $this->assertDatabaseMissing('teachers', ['id' => $teacher->id]);
         $this->assertDatabaseMissing('users', ['id' => $teacher->user_id]);
         $this->assertDatabaseHas('circles', ['id' => $circle->id, 'teacher_id' => null]);
+    }
+
+    public function test_admin_can_permanently_delete_circle_and_course(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-delete-entities');
+        $student = $this->student('delete-entity-student');
+        $circle = Circle::create(['name' => 'حلقة للحذف', 'is_active' => true]);
+        $student->enrollments()->create(['circle_id' => $circle->id, 'started_at' => now()->toDateString(), 'status' => 'active', 'created_by' => $admin->id]);
+        $course = Course::create(['name' => 'دورة للحذف', 'status' => 'active']);
+        $course->enrollments()->create(['student_id' => $student->id, 'enrolled_at' => now()->toDateString(), 'status' => 'active']);
+
+        $this->actingAs($admin);
+
+        $this->get(route('admin.circles.index'))->assertOk()->assertSee('حذف');
+        $this->get(route('admin.courses.index'))->assertOk()->assertSee('حذف');
+
+        // Circle with active students cannot be deleted yet.
+        $this->delete(route('admin.circles.destroy', $circle))->assertSessionHasErrors('circle');
+        $this->assertDatabaseHas('circles', ['id' => $circle->id]);
+
+        $student->enrollments()->where('circle_id', $circle->id)->update(['status' => 'withdrawn', 'ended_at' => now()->toDateString()]);
+        $this->delete(route('admin.circles.destroy', $circle))->assertRedirect(route('admin.circles.index'));
+        $this->assertDatabaseMissing('circles', ['id' => $circle->id]);
+        $this->assertDatabaseMissing('circle_enrollments', ['circle_id' => $circle->id]);
+
+        $this->delete(route('admin.courses.destroy', $course))->assertRedirect(route('admin.courses.index'));
+        $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+        $this->assertDatabaseMissing('course_enrollments', ['course_id' => $course->id]);
+    }
+
+    public function test_transfer_history_shows_only_in_student_details(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-transfer-view');
+        $student = $this->student('student-transfer-view');
+        $first = Circle::create(['name' => 'حلقة البداية', 'is_active' => true]);
+        $second = Circle::create(['name' => 'حلقة المقصد', 'is_active' => true]);
+
+        $this->actingAs($admin)->post(route('admin.circles.enrollments.store', $first), ['student_id' => $student->id, 'started_at' => now()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('admin.circles.enrollments.store', $second), ['student_id' => $student->id, 'started_at' => now()->addDay()->toDateString()])->assertSessionHasNoErrors();
+
+        $this->get(route('admin.students.show', $student))->assertOk()->assertSee('سجل الانتقالات')->assertSee('حلقة البداية')->assertSee('حلقة المقصد');
+        $this->get(route('admin.circles.show', $first))->assertOk()->assertDontSee('سجل الانتقالات');
+        $this->get(route('admin.circles.show', $second))->assertOk()->assertDontSee('سجل الانتقالات');
+    }
+
+    public function test_student_create_form_has_name_field_and_uses_it(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-student-name');
+
+        $this->actingAs($admin)->get(route('admin.students.create'))->assertOk()->assertSee('اسم الطالب');
+
+        $this->post(route('admin.students.store'), ['name' => 'محمد أحمد', 'username' => 'mohammed-a', 'password' => '1234'])->assertRedirect(route('admin.students.index'));
+        $this->assertDatabaseHas('users', ['username' => 'mohammed-a', 'name' => 'محمد أحمد']);
     }
 }

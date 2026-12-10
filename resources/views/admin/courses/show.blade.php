@@ -7,7 +7,10 @@
         <h2>{{ $course->name }}</h2>
         <p>{{ $course->description ?: 'لا يوجد وصف للدورة.' }}</p>
     </div>
-    <a href="{{ route('admin.courses.edit', $course) }}" class="btn btn-brand">تعديل الدورة</a>
+    <div class="d-flex gap-2">
+        <a href="{{ route('admin.courses.edit', $course) }}" class="btn btn-brand">تعديل الدورة</a>
+        <form method="POST" action="{{ route('admin.courses.destroy', $course) }}" onsubmit="return confirm('حذف الدورة «{{ $course->name }}» نهائياً مع سجلات تسجيلها؟ لا يمكن التراجع عن هذا الإجراء.')">@csrf @method('DELETE')<button class="btn btn-outline-danger">حذف الدورة</button></form>
+    </div>
 </div>
 
 <div class="row g-3">

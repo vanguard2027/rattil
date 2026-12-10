@@ -130,7 +130,7 @@ class ApiV1Test extends TestCase
         $tRes = $this->withToken($adminToken)->postJson('/api/v1/admin/teachers', [
             'name' => 'الشيخ طارق',
             'username' => 'teacher_tareq',
-            'password' => 'Password123456',
+            'password' => '1234',
             'phone' => '0593333333',
             'qualification' => 'حافظ مجاز',
         ])->assertCreated();
@@ -149,7 +149,7 @@ class ApiV1Test extends TestCase
         // Create student
         $sRes = $this->withToken($adminToken)->postJson('/api/v1/admin/students', [
             'username' => 'student_ziad',
-            'password' => 'Password123456',
+            'password' => '1234',
             'guardian_phone' => '0594444444',
             'guardian_phone_country_code' => '+970',
             'education_stage' => 'primary',
@@ -228,7 +228,7 @@ class ApiV1Test extends TestCase
         $enrollmentId = $courseDetail->json('enrollments.0.id');
 
         // Teacher portal & attendance & memorization
-        $teacherToken = $this->postJson('/api/v1/auth/login', ['username' => 'teacher_tareq', 'password' => 'Password123456'])->json('token');
+        $teacherToken = $this->postJson('/api/v1/auth/login', ['username' => 'teacher_tareq', 'password' => '1234'])->json('token');
         $this->apiWithToken($teacherToken)->getJson('/api/v1/teacher/dashboard')->assertOk()->assertJsonCount(2, 'circles');
         $this->apiWithToken($teacherToken)->getJson("/api/v1/teacher/circles/{$c2}")->assertOk()->assertJsonCount(1, 'enrollments');
         $this->apiWithToken($teacherToken)->getJson("/api/v1/teacher/students/{$studentId}")->assertOk();
@@ -275,7 +275,7 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('current_position.ayah', 7);
 
         // Student portal: dashboard, profile update, notifications, mark read
-        $studentToken = $this->postJson('/api/v1/auth/login', ['username' => 'student_ziad', 'password' => 'Password123456'])->json('token');
+        $studentToken = $this->postJson('/api/v1/auth/login', ['username' => 'student_ziad', 'password' => '1234'])->json('token');
         $this->apiWithToken($studentToken)->getJson('/api/v1/student/dashboard')
             ->assertOk()
             ->assertJsonPath('absent_count', 1)

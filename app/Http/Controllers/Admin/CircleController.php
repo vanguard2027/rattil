@@ -44,8 +44,7 @@ class CircleController extends Controller
             ->whereDoesntHave('enrollments', fn ($query) => $query->where('status', 'active')->whereNull('ended_at'))
             ->orderBy('id')->get();
         $transferCircles = Circle::where('is_active', true)->where('id', '<>', $circle->id)->orderedByEducationStage()->get();
-        $transfers = CircleTransfer::with(['student.user', 'fromCircle', 'toCircle'])->where('to_circle_id', $circle->id)->orWhere('from_circle_id', $circle->id)->latest('transferred_at')->limit(30)->get();
-        return view('admin.circles.show', compact('circle', 'students', 'transfers', 'transferCircles'));
+        return view('admin.circles.show', compact('circle', 'students', 'transferCircles'));
     }
 
     public function edit(Circle $circle): View { return view('admin.circles.form', ['circle' => $circle, 'teachers' => Teacher::with('user')->get(), 'editing' => true]); }
@@ -74,14 +73,33 @@ class CircleController extends Controller
     public function destroy(Circle $circle): RedirectResponse
     {
         if ($circle->enrollments()->where('status', 'active')->whereNull('ended_at')->exists()) {
-            throw ValidationException::withMessages(['circle' => 'لا يمكن أرشفة حلقة ما زال فيها طلاب مسجلون. انقل الطلاب أو أنهِ تسجيلهم أولًا.']);
+            throw ValidationException::withMessages(['circle' => 'لا يمكن حذف حلقة ما زال فيها طلاب مسجلون. انقل الطلاب أو أزلهم أولًا.']);
         }
-        $circle->update(['is_active' => false]);
-        return redirect()->route('admin.circles.index')->with('status', 'تم إيقاف الحلقة مع الاحتفاظ بسجلاتها.');
+
+        DB::transaction(function () use ($circle) {
+            $sessionIds = DB::table('class_sessions')->where('circle_id', $circle->id)->pluck('id');
+            DB::table('attendance_adjustments')
+                ->whereIn('attendance_record_id', DB::table('attendance_records')->whereIn('class_session_id', $sessionIds)->select('id'))
+                ->delete();
+            DB::table('attendance_records')->whereIn('class_session_id', $sessionIds)->delete();
+            DB::table('class_sessions')->where('circle_id', $circle->id)->delete();
+            DB::table('circle_transfers')->where('to_circle_id', $circle->id)->delete();
+            DB::table('circle_transfers')->where('from_circle_id', $circle->id)->update(['from_circle_id' => null]);
+            DB::table('memorization_records')->where('circle_id', $circle->id)->update(['circle_id' => null]);
+            DB::table('circle_enrollments')->where('circle_id', $circle->id)->delete();
+            $circle->forceDelete();
+        });
+
+        return redirect()->route('admin.circles.index')->with('status', 'تم حذف الحلقة نهائياً مع سجلاتها.');
     }
 
     public function enroll(Request $request, Circle $circle): RedirectResponse
     {
+        $singular = $request->filled('student_id') && ! $request->filled('student_ids');
+        if ($singular) {
+            $request->merge(['student_ids' => [$request->input('student_id')]]);
+        }
+
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
             'student_ids.*' => ['required', 'integer', 'distinct', Rule::exists('students', 'id')->whereNull('deleted_at')],
@@ -89,15 +107,27 @@ class CircleController extends Controller
         ]);
         if (! $circle->is_active) throw ValidationException::withMessages(['circle' => 'لا يمكن تسجيل طالب في حلقة غير نشطة.']);
 
-        $registered = DB::transaction(function () use ($data, $circle, $request) {
+        $registered = DB::transaction(function () use ($data, $circle, $request, $singular) {
             $registered = 0;
             foreach ($data['student_ids'] as $studentId) {
                 $student = Student::whereKey($studentId)->lockForUpdate()->firstOrFail();
                 if ($circle->education_stage && $student->education_stage && $circle->education_stage !== $student->education_stage) {
                     throw ValidationException::withMessages(['student_ids' => 'تتضمن القائمة طالبًا مرحلته لا تطابق مرحلة الحلقة.']);
                 }
-                if ($student->activeEnrollment()->lockForUpdate()->first()) {
-                    throw ValidationException::withMessages(['student_ids' => 'أحد الطلاب المحددين مسجل بالفعل في حلقة نشطة.']);
+                $existingEnrollment = $student->activeEnrollment()->lockForUpdate()->first();
+                if ($existingEnrollment) {
+                    if (! $singular || (int) $existingEnrollment->circle_id === (int) $circle->id) {
+                        throw ValidationException::withMessages(['student_ids' => 'أحد الطلاب المحددين مسجل بالفعل في حلقة نشطة.']);
+                    }
+                    $minimumDate = $existingEnrollment->started_at->copy()->addDay()->toDateString();
+                    if ($data['started_at'] < $minimumDate) {
+                        throw ValidationException::withMessages(['student_ids' => 'تاريخ النقل يجب أن يكون بعد تاريخ بداية التسجيل الحالي بيوم على الأقل.']);
+                    }
+                    $this->closeEnrollment($existingEnrollment, $data['started_at']);
+                    $student->enrollments()->create(['circle_id' => $circle->id, 'started_at' => $data['started_at'], 'status' => 'active', 'created_by' => $request->user()->id]);
+                    CircleTransfer::create(['student_id' => $student->id, 'from_circle_id' => $existingEnrollment->circle_id, 'to_circle_id' => $circle->id, 'transferred_at' => $data['started_at'], 'transferred_by' => $request->user()->id, 'reason' => $data['reason'] ?? null]);
+                    $registered++;
+                    continue;
                 }
                 $student->enrollments()->create(['circle_id' => $circle->id, 'started_at' => $data['started_at'], 'status' => 'active', 'created_by' => $request->user()->id]);
                 CircleTransfer::create(['student_id' => $student->id, 'from_circle_id' => null, 'to_circle_id' => $circle->id, 'transferred_at' => $data['started_at'], 'transferred_by' => $request->user()->id, 'reason' => $data['reason'] ?? null]);

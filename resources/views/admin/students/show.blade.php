@@ -39,6 +39,27 @@
 </div>
 
 <section class="data-panel mt-4">
+    <h3>سجل الانتقالات</h3>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>التاريخ</th><th>من حلقة</th><th>إلى حلقة</th><th>ملاحظة</th></tr></thead>
+            <tbody>
+                @forelse($student->transfers as $transfer)
+                    <tr>
+                        <td>{{ $transfer->transferred_at->format('Y-m-d') }}</td>
+                        <td>{{ $transfer->fromCircle?->name ?? 'تسجيل أول' }}</td>
+                        <td>{{ $transfer->toCircle?->name ?? '—' }}</td>
+                        <td>{{ $transfer->reason ?: '—' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4" class="empty-row">لا توجد انتقالات مسجلة لهذا الطالب.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="data-panel mt-4">
     <h3>الإشعارات المرسلة</h3>
     <div class="list-group list-group-flush">
         @forelse($student->messages as $message)
