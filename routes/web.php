@@ -5,6 +5,8 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\TeacherDashboardController;
 use App\Http\Controllers\StudentDashboardController;
+use App\Http\Controllers\StudentProfileController;
+use App\Http\Controllers\StudentNotificationsController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Admin\CircleController;
@@ -31,6 +33,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/dashboard', AdminDashboardController::class)->middleware('role:admin')->name('admin.dashboard');
     Route::get('/teacher/dashboard', TeacherDashboardController::class)->middleware('role:teacher')->name('teacher.dashboard');
     Route::get('/student/dashboard', StudentDashboardController::class)->middleware('role:student')->name('student.dashboard');
+    Route::get('/student/profile', [StudentProfileController::class, 'edit'])->middleware('role:student')->name('student.profile.edit');
+    Route::put('/student/profile', [StudentProfileController::class, 'update'])->middleware('role:student')->name('student.profile.update');
+    Route::get('/student/notifications', [StudentNotificationsController::class, 'index'])->middleware('role:student')->name('student.notifications.index');
+    Route::post('/student/notifications/{message}/read', [StudentNotificationsController::class, 'markRead'])->middleware('role:student')->name('student.notifications.read');
 
     Route::prefix('teacher')->name('teacher.')->middleware('role:teacher')->group(function () {
         Route::get('circles', [TeacherPortalController::class, 'circles'])->name('circles.index');
@@ -42,6 +48,8 @@ Route::middleware('auth')->group(function () {
         Route::get('students/trashed', [StudentController::class, 'trashed'])->name('students.trashed');
         Route::post('students/{student}/restore', [StudentController::class, 'restore'])->name('students.restore');
         Route::resource('students', StudentController::class)->except('show');
+        Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::post('students/{student}/messages', [StudentController::class, 'sendMessage'])->name('students.messages.store');
         Route::get('teachers/trashed', [TeacherController::class, 'trashed'])->name('teachers.trashed');
         Route::post('teachers/{teacher}/restore', [TeacherController::class, 'restore'])->name('teachers.restore');
         Route::resource('teachers', TeacherController::class)->except('show');

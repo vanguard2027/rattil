@@ -11,6 +11,7 @@ class StudentDashboardController extends Controller
     {
         $student = $request->user()->student;
         if ($student) {
+            $student->setAttribute('unread_notifications_count', $student->messages()->whereNull('read_at')->count());
             $student->load('activeEnrollment.circle.teacher.user');
             $student->loadCount([
                 'attendanceRecords as present_count' => fn ($query) => $query->where('status', 'present'),

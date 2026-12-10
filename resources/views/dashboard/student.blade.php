@@ -13,6 +13,24 @@
     </div>
 
     @if ($student)
+        <section class="data-panel mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div>
+                    <h3 class="mb-1">البيانات الشخصية والتعليمية</h3>
+                    <p class="text-muted mb-0">{{ $student->birth_date && $student->address && $student->school && $student->grade ? 'يمكنكم مراجعة بيانات الطالب وتعديلها.' : 'يرجى إكمال بيانات الطالب الشخصية والتعليمية.' }}</p>
+                </div>
+                <a class="btn btn-brand" href="{{ route('student.profile.edit') }}">{{ $student->birth_date && $student->address && $student->school && $student->grade ? 'تعديل البيانات' : 'إكمال البيانات' }}</a>
+            </div>
+        </section>
+        <section class="data-panel mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div><h3 class="mb-1">الإشعارات</h3><p class="text-muted mb-0">لديك {{ $student->unread_notifications_count }} إشعار غير مقروء.</p></div>
+                <a class="btn btn-outline-brand" href="{{ route('student.notifications.index') }}">عرض الإشعارات</a>
+            </div>
+        </section>
+    @endif
+
+    @if ($student)
         @php($enrollment = $student->activeEnrollment->first())
 
         {{-- ===== Summary cards ===== --}}
@@ -50,7 +68,9 @@
                     <div>
                         <h3>بياناتي</h3>
                         <p>{{ $student->phone ?: 'لا يوجد هاتف مسجل' }}</p>
-                        <p>{{ $student->birth_date?->format('Y-m-d') ?: 'تاريخ الميلاد غير مسجل' }}</p>
+                        <p>{{ $student->birth_date ? $student->birth_date->age.' سنة' : 'العمر غير مسجل' }}</p>
+                        <p>{{ $student->address ?: 'العنوان غير مسجل' }}</p>
+                        <p>{{ $student->school ?: 'المدرسة غير مسجلة' }}{{ $student->grade ? ' · '.$student->grade : '' }}</p>
                     </div>
                 </article>
             </div>

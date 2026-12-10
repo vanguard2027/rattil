@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'تسجيل الدخول') | رَتِّل</title>
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>

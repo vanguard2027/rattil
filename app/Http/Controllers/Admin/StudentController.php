@@ -51,16 +51,16 @@ class StudentController extends Controller
         $surahs = config('quran.surahs');
         $maxAyah = $surahs[$request->input('current_surah')] ?? 286;
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'guardian_phone' => ['nullable', 'string', 'max:30'],
-            'birth_date' => ['nullable', 'date', 'before_or_equal:today'], 'education_stage' => ['nullable', 'in:primary,intermediate,secondary'],
+            'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'],
+            'password' => ['required', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'guardian_phone' => ['nullable', 'string', 'max:30'], 'guardian_phone_country_code' => ['nullable', 'in:+972,+970'],
+            'birth_date' => ['nullable', 'date', 'before_or_equal:today'], 'address' => ['nullable', 'string', 'max:255'], 'school' => ['nullable', 'string', 'max:255'], 'grade' => ['nullable', 'string', 'max:50'], 'education_stage' => ['nullable', 'in:primary,intermediate,secondary'],
             'current_surah' => ['nullable', Rule::in(array_keys($surahs))], 'current_ayah' => ['nullable', 'integer', 'between:1,'.$maxAyah],
             'tested_juz' => ['nullable', 'array'], 'tested_juz.*' => ['integer', 'between:1,30', 'distinct'],
             'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean'],
         ]);
         DB::transaction(function () use ($data) {
-            $user = User::create(['name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_STUDENT, 'is_active' => (bool) ($data['is_active'] ?? false)]);
-            $studentData = collect($data)->only(['phone', 'guardian_phone', 'education_stage', 'current_surah', 'current_ayah', 'birth_date', 'notes'])->all();
+            $user = User::create(['name' => $data['username'], 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_STUDENT, 'is_active' => (bool) ($data['is_active'] ?? false)]);
+            $studentData = collect($data)->only(['phone', 'guardian_phone', 'guardian_phone_country_code', 'education_stage', 'current_surah', 'current_ayah', 'birth_date', 'address', 'school', 'grade', 'notes'])->all();
             $studentData['tested_juz'] = $data['tested_juz'] ?? [];
             $user->student()->create($studentData);
         });
@@ -73,14 +73,33 @@ class StudentController extends Controller
         return view('admin.students.form', ['student' => $student->load('user'), 'circles' => Circle::where('is_active', true)->orderedByEducationStage()->get(), 'editing' => true]);
     }
 
+    public function show(Student $student): View
+    {
+        $student->load(['user', 'activeEnrollment.circle', 'messages' => fn ($query) => $query->with('sender')->latest()]);
+
+        return view('admin.students.show', compact('student'));
+    }
+
+    public function sendMessage(Request $request, Student $student): RedirectResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'body' => ['required', 'string', 'max:5000'],
+        ]);
+
+        $student->messages()->create($data + ['sent_by' => $request->user()->id]);
+
+        return back()->with('status', 'تم إرسال الإشعار إلى حساب الطالب.');
+    }
+
     public function update(Request $request, Student $student): RedirectResponse
     {
         $surahs = config('quran.surahs');
         $maxAyah = $surahs[$request->input('current_surah')] ?? 286;
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$student->user_id],
-            'password' => ['nullable', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'guardian_phone' => ['nullable', 'string', 'max:30'],
-            'birth_date' => ['nullable', 'date', 'before_or_equal:today'], 'education_stage' => ['nullable', 'in:primary,intermediate,secondary'],
+            'password' => ['nullable', 'string', 'min:12'], 'phone' => ['nullable', 'string', 'max:30'], 'guardian_phone' => ['nullable', 'string', 'max:30'], 'guardian_phone_country_code' => ['nullable', 'in:+972,+970'],
+            'birth_date' => ['nullable', 'date', 'before_or_equal:today'], 'address' => ['nullable', 'string', 'max:255'], 'school' => ['nullable', 'string', 'max:255'], 'grade' => ['nullable', 'string', 'max:50'], 'education_stage' => ['nullable', 'in:primary,intermediate,secondary'],
             'current_surah' => ['nullable', Rule::in(array_keys($surahs))], 'current_ayah' => ['nullable', 'integer', 'between:1,'.$maxAyah],
             'tested_juz' => ['nullable', 'array'], 'tested_juz.*' => ['integer', 'between:1,30', 'distinct'],
             'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean'],
@@ -88,7 +107,7 @@ class StudentController extends Controller
         DB::transaction(function () use ($data, $student) {
             $student->user->update(collect($data)->only(['name', 'username'])->all() + ['is_active' => (bool) ($data['is_active'] ?? false)]);
             if (! empty($data['password'])) $student->user->update(['password' => $data['password']]);
-            $studentData = collect($data)->only(['phone', 'guardian_phone', 'education_stage', 'current_surah', 'current_ayah', 'birth_date', 'notes'])->all();
+            $studentData = collect($data)->only(['phone', 'guardian_phone', 'guardian_phone_country_code', 'education_stage', 'current_surah', 'current_ayah', 'birth_date', 'address', 'school', 'grade', 'notes'])->all();
             $studentData['tested_juz'] = $data['tested_juz'] ?? [];
             $student->update($studentData);
         });
