@@ -30,6 +30,77 @@ class StudentController extends Controller
         return redirect()->route('admin.students.trashed')->with('status', 'تمت استعادة ملف الطالب وتفعيل حسابه.');
     }
 
+    public function bulkRestore(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->whereNotNull('deleted_at')],
+        ]);
+
+        $students = Student::onlyTrashed()->with('user')->whereIn('id', $data['student_ids'])->get();
+
+        DB::transaction(function () use ($students) {
+            foreach ($students as $student) {
+                $student->restore();
+                $student->user?->update(['is_active' => true]);
+            }
+        });
+
+        return redirect()->route('admin.students.trashed')->with('status', 'تمت استعادة '.$students->count().' طلاب وتفعيل حساباتهم.');
+    }
+
+    public function forceDelete(int $student, Request $request): RedirectResponse
+    {
+        $record = Student::onlyTrashed()->with('user')->findOrFail($student);
+
+        DB::transaction(fn () => $this->permanentlyDeleteStudent($record, $request->user()->id));
+
+        return redirect()->route('admin.students.trashed')->with('status', 'تم حذف الطالب نهائياً مع حسابه وسجلاته.');
+    }
+
+    public function bulkForceDelete(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->whereNotNull('deleted_at')],
+        ]);
+
+        $students = Student::onlyTrashed()->with('user')->whereIn('id', $data['student_ids'])->get();
+        $adminId = $request->user()->id;
+
+        DB::transaction(function () use ($students, $adminId) {
+            foreach ($students as $student) {
+                $this->permanentlyDeleteStudent($student, $adminId);
+            }
+        });
+
+        return redirect()->route('admin.students.trashed')->with('status', 'تم حذف '.$students->count().' طلاب نهائياً مع حساباتهم وسجلاتهم.');
+    }
+
+    private function permanentlyDeleteStudent(Student $student, int $adminId): void
+    {
+        $userId = $student->user_id;
+
+        DB::table('attendance_adjustments')
+            ->whereIn('attendance_record_id', DB::table('attendance_records')->where('student_id', $student->id)->select('id'))
+            ->delete();
+        DB::table('attendance_records')->where('student_id', $student->id)->delete();
+        DB::table('memorization_records')->where('student_id', $student->id)->delete();
+        DB::table('student_messages')->where('student_id', $student->id)->delete();
+        DB::table('circle_transfers')->where('student_id', $student->id)->delete();
+        DB::table('circle_enrollments')->where('student_id', $student->id)->delete();
+        DB::table('course_enrollments')->where('student_id', $student->id)->delete();
+
+        $student->forceDelete();
+
+        if ($userId && $userId !== $adminId) {
+            DB::table('circle_enrollments')->where('created_by', $userId)->update(['created_by' => $adminId]);
+            DB::table('circle_transfers')->where('transferred_by', $userId)->update(['transferred_by' => $adminId]);
+            DB::table('attendance_adjustments')->where('changed_by', $userId)->update(['changed_by' => $adminId]);
+            User::whereKey($userId)->delete();
+        }
+    }
+
     public function index(Request $request): View
     {
         $request->validate(['stage' => ['nullable', 'in:primary,intermediate,secondary']]);
@@ -126,6 +197,30 @@ class StudentController extends Controller
         return back()->with('status', 'تم إرسال الإشعار إلى حساب الطالب.');
     }
 
+    public function sendBulkMessage(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'body' => ['required', 'string', 'max:5000'],
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->whereNull('deleted_at')],
+        ]);
+
+        $students = Student::whereIn('id', $data['student_ids'])->get();
+
+        DB::transaction(function () use ($students, $data, $request) {
+            foreach ($students as $student) {
+                $student->messages()->create([
+                    'title' => $data['title'],
+                    'body' => $data['body'],
+                    'sent_by' => $request->user()->id,
+                ]);
+            }
+        });
+
+        return back()->with('status', 'تم إرسال الإشعار إلى '.$students->count().' طالب.');
+    }
+
     public function update(Request $request, Student $student): RedirectResponse
     {
         $surahs = config('quran.surahs');
@@ -175,16 +270,37 @@ class StudentController extends Controller
 
     public function destroy(Student $student): RedirectResponse
     {
-        DB::transaction(function () use ($student) {
-            $student->user->update(['is_active' => false]);
-            $student->delete();
+        DB::transaction(fn () => $this->archiveStudent($student));
 
-            foreach ($student->enrollments()->where('status', 'active')->get() as $enrollment) {
-                $endDate = max(now()->toDateString(), $enrollment->started_at->toDateString());
-                $enrollment->update(['status' => 'withdrawn', 'ended_at' => $endDate]);
+        return back()->with('status', 'تم إيقاف حساب الطالب وأرشفة ملفه مع الاحتفاظ بسجلاته.');
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer', Rule::exists('students', 'id')->whereNull('deleted_at')],
+        ]);
+
+        $students = Student::whereIn('id', $data['student_ids'])->get();
+
+        DB::transaction(function () use ($students) {
+            foreach ($students as $student) {
+                $this->archiveStudent($student);
             }
         });
 
-        return back()->with('status', 'تم إيقاف حساب الطالب وأرشفة ملفه مع الاحتفاظ بسجلاته.');
+        return back()->with('status', 'تمت أرشفة '.$students->count().' طلاب وإيقاف حساباتهم.');
+    }
+
+    private function archiveStudent(Student $student): void
+    {
+        $student->user->update(['is_active' => false]);
+        $student->delete();
+
+        foreach ($student->enrollments()->where('status', 'active')->get() as $enrollment) {
+            $endDate = max(now()->toDateString(), $enrollment->started_at->toDateString());
+            $enrollment->update(['status' => 'withdrawn', 'ended_at' => $endDate]);
+        }
     }
 }

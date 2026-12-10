@@ -46,12 +46,21 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
         Route::get('students/trashed', [StudentController::class, 'trashed'])->name('students.trashed');
+        Route::post('students/bulk-messages', [StudentController::class, 'sendBulkMessage'])->name('students.bulk-messages');
+        Route::post('students/bulk-archive', [StudentController::class, 'bulkDestroy'])->name('students.bulk-archive');
+        Route::post('students/bulk-restore', [StudentController::class, 'bulkRestore'])->name('students.bulk-restore');
+        Route::post('students/bulk-force-delete', [StudentController::class, 'bulkForceDelete'])->name('students.bulk-force-delete');
         Route::post('students/{student}/restore', [StudentController::class, 'restore'])->name('students.restore');
+        Route::delete('students/{student}/force-delete', [StudentController::class, 'forceDelete'])->name('students.force-delete');
         Route::resource('students', StudentController::class)->except('show');
         Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
         Route::post('students/{student}/messages', [StudentController::class, 'sendMessage'])->name('students.messages.store');
         Route::get('teachers/trashed', [TeacherController::class, 'trashed'])->name('teachers.trashed');
+        Route::post('teachers/bulk-archive', [TeacherController::class, 'bulkDestroy'])->name('teachers.bulk-archive');
+        Route::post('teachers/bulk-restore', [TeacherController::class, 'bulkRestore'])->name('teachers.bulk-restore');
+        Route::post('teachers/bulk-force-delete', [TeacherController::class, 'bulkForceDelete'])->name('teachers.bulk-force-delete');
         Route::post('teachers/{teacher}/restore', [TeacherController::class, 'restore'])->name('teachers.restore');
+        Route::delete('teachers/{teacher}/force-delete', [TeacherController::class, 'forceDelete'])->name('teachers.force-delete');
         Route::resource('teachers', TeacherController::class)->except('show');
         Route::resource('circles', CircleController::class);
         Route::post('circles/{circle}/enrollments', [CircleController::class, 'enroll'])->name('circles.enrollments.store');

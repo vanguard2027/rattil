@@ -158,6 +158,32 @@ class LearningOperationsTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $student->user_id, 'is_active' => true]);
     }
 
+    public function test_admin_can_send_bulk_notification_to_selected_students_only(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-bulk-msg');
+        $one = $this->student('bulk-student-one');
+        $two = $this->student('bulk-student-two');
+        $three = $this->student('bulk-student-three');
+
+        $this->actingAs($admin)->get(route('admin.students.index'))
+            ->assertOk()
+            ->assertSee('إرسال إشعار للمحددين');
+
+        $this->actingAs($admin)->post(route('admin.students.bulk-messages'), [
+            'title' => 'إشعار جماعي',
+            'body' => 'نص الإشعار الجماعي',
+            'student_ids' => [$one->id, $two->id],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('student_messages', ['student_id' => $one->id, 'title' => 'إشعار جماعي', 'sent_by' => $admin->id]);
+        $this->assertDatabaseHas('student_messages', ['student_id' => $two->id, 'title' => 'إشعار جماعي']);
+        $this->assertDatabaseMissing('student_messages', ['student_id' => $three->id]);
+
+        $teacher = $this->teacher('teacher-whatsapp');
+        $teacher->update(['phone' => '0599123456']);
+        $this->assertSame('970599123456', $teacher->fresh()->whatsapp_number);
+    }
+
     public function test_management_and_dashboard_pages_render_for_their_roles(): void
     {
         $admin = $this->account(User::ROLE_ADMIN, 'admin-pages');
@@ -184,5 +210,66 @@ class LearningOperationsTest extends TestCase
         $this->get(route('teacher.circles.show', $circle))->assertOk();
         $this->get(route('teacher.students.show', $student))->assertOk();
         $this->actingAs($student->user)->get(route('student.dashboard'))->assertOk();
+    }
+
+    public function test_admin_can_bulk_archive_selected_students_and_teachers_with_select_all(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-bulk-archive');
+        $one = $this->student('bulk-archive-one');
+        $two = $this->student('bulk-archive-two');
+        $three = $this->student('bulk-archive-three');
+        $teacherOne = $this->teacher('bulk-archive-tone');
+        $teacherTwo = $this->teacher('bulk-archive-ttwo');
+
+        $this->actingAs($admin)->get(route('admin.students.index'))->assertOk()->assertSee('أرشفة المحددين');
+        $this->get(route('admin.teachers.index'))->assertOk()->assertSee('أرشفة المحددين');
+
+        $this->post(route('admin.students.bulk-archive'), ['student_ids' => [$one->id, $two->id]])->assertRedirect();
+        $this->assertSoftDeleted('students', ['id' => $one->id]);
+        $this->assertSoftDeleted('students', ['id' => $two->id]);
+        $this->assertDatabaseHas('students', ['id' => $three->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('users', ['id' => $one->user_id, 'is_active' => false]);
+
+        $this->post(route('admin.teachers.bulk-archive'), ['teacher_ids' => [$teacherOne->id, $teacherTwo->id]])->assertRedirect();
+        $this->assertSoftDeleted('teachers', ['id' => $teacherOne->id]);
+        $this->assertSoftDeleted('teachers', ['id' => $teacherTwo->id]);
+        $this->assertDatabaseHas('users', ['id' => $teacherOne->user_id, 'is_active' => false]);
+    }
+
+    public function test_admin_can_bulk_restore_and_permanently_delete_from_archive_with_select_all(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, 'admin-archive-bulk');
+        $one = $this->student('archive-student-one');
+        $two = $this->student('archive-student-two');
+        $three = $this->student('archive-student-three');
+        $teacher = $this->teacher('archive-teacher-del');
+        $circle = Circle::create(['name' => 'حلقة الحذف النهائي', 'teacher_id' => $teacher->id, 'is_active' => true]);
+        $one->enrollments()->create(['circle_id' => $circle->id, 'started_at' => now()->toDateString(), 'status' => 'active', 'created_by' => $admin->id]);
+        MemorizationRecord::create(['student_id' => $one->id, 'teacher_id' => $teacher->id, 'circle_id' => $circle->id, 'recited_at' => now()->toDateString(), 'surah' => 'الفاتحة', 'from_ayah' => 1, 'to_ayah' => 7]);
+
+        $this->actingAs($admin)->delete(route('admin.students.destroy', $one));
+        $this->delete(route('admin.students.destroy', $two));
+        $this->delete(route('admin.students.destroy', $three));
+        $this->delete(route('admin.teachers.destroy', $teacher));
+
+        $this->get(route('admin.students.trashed'))->assertOk()->assertSee('حذف نهائي للمحددين');
+        $this->get(route('admin.teachers.trashed'))->assertOk()->assertSee('حذف نهائي للمحددين');
+
+        $this->post(route('admin.students.bulk-restore'), ['student_ids' => [$two->id]])->assertRedirect(route('admin.students.trashed'));
+        $this->assertDatabaseHas('students', ['id' => $two->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('users', ['id' => $two->user_id, 'is_active' => true]);
+
+        $this->post(route('admin.students.bulk-force-delete'), ['student_ids' => [$one->id, $three->id]])->assertRedirect(route('admin.students.trashed'));
+        $this->assertDatabaseMissing('students', ['id' => $one->id]);
+        $this->assertDatabaseMissing('students', ['id' => $three->id]);
+        $this->assertDatabaseMissing('users', ['id' => $one->user_id]);
+        $this->assertDatabaseMissing('circle_enrollments', ['student_id' => $one->id]);
+        $this->assertDatabaseMissing('memorization_records', ['student_id' => $one->id]);
+        $this->assertDatabaseHas('students', ['id' => $two->id]);
+
+        $this->delete(route('admin.teachers.force-delete', $teacher->id))->assertRedirect(route('admin.teachers.trashed'));
+        $this->assertDatabaseMissing('teachers', ['id' => $teacher->id]);
+        $this->assertDatabaseMissing('users', ['id' => $teacher->user_id]);
+        $this->assertDatabaseHas('circles', ['id' => $circle->id, 'teacher_id' => null]);
     }
 }

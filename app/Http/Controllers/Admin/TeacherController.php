@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TeacherController extends Controller
@@ -28,6 +29,70 @@ class TeacherController extends Controller
         return redirect()->route('admin.teachers.trashed')->with('status', 'تمت استعادة ملف المحفّظ وتفعيل حسابه.');
     }
 
+    public function bulkRestore(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'teacher_ids' => ['required', 'array', 'min:1'],
+            'teacher_ids.*' => ['integer', Rule::exists('teachers', 'id')->whereNotNull('deleted_at')],
+        ]);
+
+        $teachers = Teacher::onlyTrashed()->with('user')->whereIn('id', $data['teacher_ids'])->get();
+
+        DB::transaction(function () use ($teachers) {
+            foreach ($teachers as $teacher) {
+                $teacher->restore();
+                $teacher->user?->update(['is_active' => true]);
+            }
+        });
+
+        return redirect()->route('admin.teachers.trashed')->with('status', 'تمت استعادة '.$teachers->count().' محفظين وتفعيل حساباتهم.');
+    }
+
+    public function forceDelete(int $teacher, Request $request): RedirectResponse
+    {
+        $record = Teacher::onlyTrashed()->with('user')->findOrFail($teacher);
+
+        DB::transaction(fn () => $this->permanentlyDeleteTeacher($record, $request->user()->id));
+
+        return redirect()->route('admin.teachers.trashed')->with('status', 'تم حذف المحفّظ نهائياً مع حسابه وسجلات الحفظ الخاصة به.');
+    }
+
+    public function bulkForceDelete(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'teacher_ids' => ['required', 'array', 'min:1'],
+            'teacher_ids.*' => ['integer', Rule::exists('teachers', 'id')->whereNotNull('deleted_at')],
+        ]);
+
+        $teachers = Teacher::onlyTrashed()->with('user')->whereIn('id', $data['teacher_ids'])->get();
+        $adminId = $request->user()->id;
+
+        DB::transaction(function () use ($teachers, $adminId) {
+            foreach ($teachers as $teacher) {
+                $this->permanentlyDeleteTeacher($teacher, $adminId);
+            }
+        });
+
+        return redirect()->route('admin.teachers.trashed')->with('status', 'تم حذف '.$teachers->count().' محفظين نهائياً مع حساباتهم وسجلات الحفظ الخاصة بهم.');
+    }
+
+    private function permanentlyDeleteTeacher(Teacher $teacher, int $adminId): void
+    {
+        $userId = $teacher->user_id;
+
+        DB::table('memorization_records')->where('teacher_id', $teacher->id)->delete();
+        DB::table('circles')->where('teacher_id', $teacher->id)->update(['teacher_id' => null]);
+
+        $teacher->forceDelete();
+
+        if ($userId && $userId !== $adminId) {
+            DB::table('circle_enrollments')->where('created_by', $userId)->update(['created_by' => $adminId]);
+            DB::table('circle_transfers')->where('transferred_by', $userId)->update(['transferred_by' => $adminId]);
+            DB::table('attendance_adjustments')->where('changed_by', $userId)->update(['changed_by' => $adminId]);
+            User::whereKey($userId)->delete();
+        }
+    }
+
     public function index(Request $request): View
     {
         $teachers = Teacher::with(['user', 'circles'])->when($request->filled('q'), fn ($query) => $query->whereHas('user', fn ($users) => $users->where('name', 'like', '%'.$request->q.'%')->orWhere('username', 'like', '%'.$request->q.'%')))->latest()->paginate(15)->withQueryString();
@@ -38,7 +103,7 @@ class TeacherController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/', ], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
         DB::transaction(function () use ($data) {
             $user = User::create(['name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_TEACHER, 'is_active' => true]);
             $user->teacher()->create(collect($data)->only(['phone', 'qualification', 'notes'])->all());
@@ -50,7 +115,7 @@ class TeacherController extends Controller
 
     public function update(Request $request, Teacher $teacher): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/', ], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
         DB::transaction(function () use ($data, $teacher) {
             $teacher->user->update(collect($data)->only(['name', 'username'])->all() + ['is_active' => (bool) ($data['is_active'] ?? false)]);
             if (! empty($data['password'])) $teacher->user->update(['password' => $data['password']]);
@@ -61,10 +126,32 @@ class TeacherController extends Controller
 
     public function destroy(Teacher $teacher): RedirectResponse
     {
-        DB::transaction(function () use ($teacher) {
-            $teacher->user->update(['is_active' => false]);
-            $teacher->delete();
-        });
+        DB::transaction(fn () => $this->archiveTeacher($teacher));
+
         return back()->with('status', 'تم إيقاف حساب المحفّظ وأرشفة ملفه.');
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'teacher_ids' => ['required', 'array', 'min:1'],
+            'teacher_ids.*' => ['integer', Rule::exists('teachers', 'id')->whereNull('deleted_at')],
+        ]);
+
+        $teachers = Teacher::whereIn('id', $data['teacher_ids'])->get();
+
+        DB::transaction(function () use ($teachers) {
+            foreach ($teachers as $teacher) {
+                $this->archiveTeacher($teacher);
+            }
+        });
+
+        return back()->with('status', 'تمت أرشفة '.$teachers->count().' محفظين وإيقاف حساباتهم.');
+    }
+
+    private function archiveTeacher(Teacher $teacher): void
+    {
+        $teacher->user->update(['is_active' => false]);
+        $teacher->delete();
     }
 }
