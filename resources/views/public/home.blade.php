@@ -1,8 +1,12 @@
+{{-- رابط تحميل التطبيق: يُنسخ أحدث APK إلى public/download/rattil.apk عبر scripts/update-apk.ps1 --}}
+@php $rtDownloadUrl = asset('download/rattil.apk'); @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="رَتِّل — منظومة مركز الجليل الأعلى لتنظيم الحلقات ومتابعة الحضور وتوثيق الحفظ والمراجعة. حمّل التطبيق وتابع مسيرة ابنك مع القرآن.">
+<meta name="theme-color" content="#0f3d2c">
 <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 <title>رَتِّل | مركز الجليل الأعلى</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -76,6 +80,13 @@
         box-shadow: 0 10px 24px rgba(201, 154, 46, .35);
     }
     .rt-btn-gold:hover { box-shadow: 0 16px 32px rgba(201, 154, 46, .5); color: #3b2a05; }
+    .rt-btn-ghost {
+        background: rgba(255, 255, 255, .08);
+        border-color: rgba(255, 255, 255, .35);
+        color: #fff;
+        -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    .rt-btn-ghost:hover { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .55); color: #fff; box-shadow: 0 12px 26px rgba(3, 15, 10, .35); }
     .rt-magnetic { transition: transform .2s ease-out, box-shadow .25s var(--ease); }
     .rt-link {
         display: inline-flex; align-items: center;
@@ -532,6 +543,21 @@
         .rt-in, .rt-js .rt-reveal { opacity: 1 !important; transform: none !important; }
         .rt-glow, .rt-spot { display: none; }
     }
+
+    /* ---------- Launch announcement popup ---------- */
+    .rt-close-acts { display: flex; flex-wrap: wrap; gap: 12px; position: relative; z-index: 1; }
+    .rt-ann { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 18, 12, .72); backdrop-filter: blur(4px); }
+    .rt-ann.open { display: flex; animation: rtAnnIn .35s var(--ease); }
+    @keyframes rtAnnIn { from { opacity: 0; } to { opacity: 1; } }
+    .rt-ann-box { position: relative; width: min(460px, 100%); max-height: 100%; overflow: auto; background: #0f3d2c; border: 1px solid rgba(232, 184, 74, .5); border-radius: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+    .rt-ann-box img { display: block; width: 100%; height: auto; }
+    .rt-ann-acts { display: flex; gap: 10px; padding: 14px 16px 18px; background: #12483a; }
+    .rt-ann-acts .rt-btn { flex: 1; justify-content: center; padding: .75rem 1rem; }
+    .rt-ann-acts .rt-link { padding: .75rem 1.2rem; }
+    .rt-ann-x { position: absolute; top: 10px; left: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(8, 23, 15, .7); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+    .rt-ann-x:hover { background: rgba(8, 23, 15, .95); }
+    @media (max-width: 480px) { .rt-ann-acts { flex-direction: column; } }
+    @media (prefers-reduced-motion: reduce) { .rt-ann.open { animation: none; } }
 </style>
 </head>
 <body>
@@ -556,10 +582,10 @@
                 <h1 class="rt-h1 rt-in d1">بالقرآن نرتقي… <span class="grad">وبالإتقان نمضي</span></h1>
                 <p class="rt-lead rt-in d2">رَتِّل هي منظومة مركز الجليل الأعلى لتنظيم الحلقات ومتابعة الحضور وتوثيق الحفظ والمراجعة، لتطمئنّ على مسيرة ابنك مع كتاب الله، ويتعرّف الزائر على المركز بسهولة.</p>
                 <div class="rt-actions rt-in d3">
-                    <a class="rt-btn rt-btn-gold rt-magnetic" href="{{ route('login') }}">تسجيل الدخول
+                    <a class="rt-btn rt-btn-gold rt-magnetic" id="rtDownloadHero" href="{{ $rtDownloadUrl }}" download="rattil.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg> حمّل التطبيق</a>
+                    <a class="rt-btn rt-btn-ghost" href="{{ route('login') }}">تسجيل الدخول
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
                     </a>
-                    <a class="rt-link" href="#about">تعرّف على المركز</a>
                 </div>
             </div>
 
@@ -702,7 +728,10 @@
                 <h2>أنت شريكه في كل خطوة مع القرآن</h2>
                 <p>سجّل دخولك وتابع مسيرته، أو تواصل مع إدارة المركز للتسجيل.</p>
             </div>
-            <a class="rt-btn rt-btn-gold rt-magnetic" href="{{ route('login') }}">تسجيل الدخول</a>
+            <div class="rt-close-acts">
+                <a class="rt-btn rt-btn-gold rt-magnetic" id="rtDownloadClose" href="{{ $rtDownloadUrl }}" download="rattil.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg> حمّل التطبيق</a>
+                <a class="rt-link" href="{{ route('login') }}">تسجيل الدخول</a>
+            </div>
         </div>
     </section>
 
@@ -710,7 +739,7 @@
     <footer class="rt-credit rt-reveal">
         
         <a class="rt-credit-box" href="https://www.facebook.com/profile.php?id=100064844764991" target="_blank" rel="noopener noreferrer" title="صفحة مركز الجليل الأعلى على فيسبوك" aria-label="صُنع لصالح مركز الجليل الأعلى — فتح صفحته على فيسبوك">
-            <img class="rt-credit-logo" src="assets/img/jalil-logo.png" alt="شعار مركز الجليل الأعلى" height="44" onerror="this.parentNode.classList.add('no-logo');this.remove();">
+            <img class="rt-credit-logo" src="{{ asset('assets/img/jalil-logo.png') }}" alt="شعار مركز الجليل الأعلى" height="44" onerror="this.parentNode.classList.add('no-logo');this.remove();">
             <span class="rt-credit-text">
                 <small>صُنع لصالح</small>
                 <strong>مركز الجليل الأعلى</strong>
@@ -720,6 +749,18 @@
     </footer>
 
     
+    {{-- نافذة إعلان إطلاق التطبيق: صورة الإعلان في public/assets/img/ratil-launch.png --}}
+    <div class="rt-ann" id="rtAnn" role="dialog" aria-modal="true" aria-label="إعلان إطلاق منصة وتطبيق رَتِّل" aria-hidden="true">
+        <div class="rt-ann-box">
+            <button type="button" class="rt-ann-x" id="rtAnnClose" aria-label="إغلاق">&times;</button>
+            <img src="{{ asset('assets/img/ratil-launch.png') }}" alt="إطلاق منصة وتطبيق رَتِّل - مركز الجليل الأعلى" onerror="document.getElementById('rtAnn').style.display='none';">
+            <div class="rt-ann-acts">
+                <a class="rt-btn rt-btn-gold" id="rtDownloadPopup" href="{{ $rtDownloadUrl }}" download="rattil.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg> حمّل التطبيق</a>
+                <a class="rt-link" href="{{ route('login') }}">تسجيل الدخول</a>
+            </div>
+        </div>
+    </div>
+
     <aside class="rt-sheet" id="rtSheet" aria-label="التواصل مع إدارة المركز" aria-hidden="true">
         <div class="rt-sheet-in">
             <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/></svg></span>
@@ -941,5 +982,28 @@
 })();
 </script>
 
+<script>
+(function(){
+    var box=document.getElementById('rtAnn'); if(!box) return;
+    var KEY='rtLaunchAnn1';
+    function open(){ box.classList.add('open'); box.setAttribute('aria-hidden','false'); }
+    function close(){ box.classList.remove('open'); box.setAttribute('aria-hidden','true'); try{sessionStorage.setItem(KEY,'1');}catch(e){} }
+    var seen=false; try{seen=sessionStorage.getItem(KEY)==='1';}catch(e){}
+    /* لا تفتح النافذة إلا بعد تحميل صورة الإعلان بنجاح (الصورة اختيارية) */
+    var img=box.querySelector('img');
+    function schedule(){ if(!seen) setTimeout(open,900); }
+    if(img){
+        if(img.complete && img.naturalWidth>0) schedule();
+        else if(img.complete) box.remove();
+        else {
+            img.addEventListener('load',schedule);
+            img.addEventListener('error',function(){ box.remove(); });
+        }
+    }
+    document.getElementById('rtAnnClose').addEventListener('click',close);
+    box.addEventListener('click',function(e){ if(e.target===box) close(); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape' && box.classList.contains('open')) close(); });
+})();
+</script>
 </body>
 </html>

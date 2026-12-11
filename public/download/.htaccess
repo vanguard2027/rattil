@@ -1,0 +1,12 @@
+# Serve the Android package with its proper MIME type so browsers
+# offer it as a download/install instead of inline content.
+<IfModule mod_mime.c>
+    AddType application/vnd.android.package-archive .apk
+</IfModule>
+
+# Always download (never display) APK files.
+<IfModule mod_headers.c>
+    <FilesMatch "\.apk$">
+        Header set Content-Disposition "attachment"
+    </FilesMatch>
+</IfModule>

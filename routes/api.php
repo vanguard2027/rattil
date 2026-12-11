@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AdminApiController;
+use App\Http\Controllers\Api\V1\AppVersionController;
 use App\Http\Controllers\Api\V1\AuthApiController;
 use App\Http\Controllers\Api\V1\DatabaseSyncController;
 use App\Http\Controllers\Api\V1\OperationsApiController;
@@ -16,6 +17,9 @@ Route::prefix('v1')->group(function () {
             'message' => 'Rattil API is working!',
         ]);
     });
+
+    // Public: latest Android app version (used by the in-app update prompt)
+    Route::get('/app/version', AppVersionController::class)->middleware('throttle:60,1');
 
     // Legacy student-only login endpoint (preserved for compatibility)
     Route::post('/login', [StudentApiController::class, 'login'])->middleware('throttle:login');
