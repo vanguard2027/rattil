@@ -4,8 +4,10 @@
 
 .DESCRIPTION
     After rebuilding the app in rattel_app, run this script so the
-    download button on the public home page (and GET /api/v1/app/version)
-    serves the fresh build at /download/rattil.apk.
+    fresh build lands at /download/rattil.apk locally.
+    NOTE: the live site buttons now point to Google Drive (the hosting
+    rejects the ~24MB APK), so also upload the new APK to Drive and
+    update the file id in home.blade.php and config/rattil_app.php.
     Then upload public/download/rattil.apk to the hosting and bump
     RATTIL_APP_LATEST_VERSION_CODE / RATTIL_APP_LATEST_VERSION_NAME in .env.
 

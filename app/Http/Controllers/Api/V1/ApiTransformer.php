@@ -13,11 +13,35 @@ use App\Models\CourseEnrollment;
 use App\Models\MemorizationRecord;
 use App\Models\Student;
 use App\Models\StudentMessage;
+use App\Models\StudentWeeklyReport;
+use App\Services\QuranCatalog;
 use App\Models\Teacher;
 use App\Models\User;
 
 class ApiTransformer
 {
+    private static ?QuranCatalog $quranCatalog = null;
+
+    private static function quranCatalog(): QuranCatalog
+    {
+        return self::$quranCatalog ??= app(QuranCatalog::class);
+    }
+
+    /** Mushaf page for a student's stored position, or null when unset/invalid. Additive field. */
+    private static function studentCurrentPage(Student $student): ?int
+    {
+        if (! $student->current_surah || $student->current_ayah === null) {
+            return null;
+        }
+        $catalog = self::quranCatalog();
+        $surahNumber = $catalog->surahNumber((string) $student->current_surah);
+        if ($surahNumber === null || ! $catalog->isValidAyah($surahNumber, (int) $student->current_ayah)) {
+            return null;
+        }
+
+        return $catalog->pageOf($surahNumber, (int) $student->current_ayah);
+    }
+
     public static function user(User $user): array
     {
         $user->loadMissing(['student', 'teacher']);
@@ -51,6 +75,7 @@ class ApiTransformer
             'education_stage' => $student->education_stage,
             'current_surah' => $student->current_surah,
             'current_ayah' => $student->current_ayah !== null ? (int) $student->current_ayah : null,
+            'current_page' => self::studentCurrentPage($student),
             'tested_juz' => array_values(array_map('intval', $student->tested_juz ?? [])),
             'birth_date' => $student->birth_date?->toDateString(),
             'age' => $student->birth_date?->age,
@@ -248,6 +273,58 @@ class ApiTransformer
             'to_ayah' => (int) $record->to_ayah,
             'amount' => $record->amount,
             'notes' => $record->notes,
+        ];
+    }
+
+    /**
+     * Weekly follow-up report payload (additive: new endpoint only, existing
+     * transformers above are untouched so current Android builds are safe).
+     */
+    public static function weeklyReport(StudentWeeklyReport $report): array
+    {
+        return [
+            'id' => $report->id !== null ? (int) $report->id : null,
+            'student_id' => (int) $report->student_id,
+            'student_name' => (string) ($report->student?->user?->name ?? ''),
+            'teacher_id' => $report->teacher_id !== null ? (int) $report->teacher_id : null,
+            'circle_id' => $report->circle_id !== null ? (int) $report->circle_id : null,
+            'circle_name' => $report->circle?->name,
+            'week_start' => $report->week_start?->toDateString(),
+            'week_end' => $report->week_end?->toDateString(),
+            'minimum_pages' => (int) $report->minimum_pages,
+            'start_position' => $report->start_surah_number !== null ? $report->startPosition() : null,
+            'target_position' => $report->target_surah_number !== null ? $report->targetPosition() : null,
+            'target_page_count' => (int) $report->target_page_count,
+            'completed_pages' => array_values(array_map('intval', $report->completed_pages ?? [])),
+            'completed_page_count' => (int) $report->completed_page_count,
+            'new_ayahs_count' => (int) $report->new_ayahs_count,
+            'progress_percent' => (float) $report->progress_percent,
+            'remaining_pages' => (int) $report->remaining_pages,
+            'week_result' => (string) $report->week_result,
+            'week_result_label' => $report->week_result_label,
+            'attendance_present_days' => (int) $report->attendance_present_days,
+            'attendance_absent_days' => (int) $report->attendance_absent_days,
+            'commitment_evaluation' => (string) $report->commitment_evaluation,
+            'commitment_label' => $report->commitment_label,
+            'teacher_notes' => $report->teacher_notes,
+            'status' => (string) $report->status,
+            'status_label' => $report->status_label,
+            'approved_by_name' => $report->approver?->name,
+            'approved_at' => $report->approved_at?->format('Y-m-d H:i'),
+        ];
+    }
+
+    /** Student payload for the weekly-minimum endpoint (additive fields only). */
+    public static function studentWeeklyMinimum(Student $student): array
+    {
+        return [
+            'id' => (int) $student->id,
+            'name' => (string) ($student->user?->name ?? ''),
+            'weekly_minimum_pages' => $student->weekly_minimum_pages !== null ? (int) $student->weekly_minimum_pages : null,
+            'active_circle_id' => $student->activeEnrollment->first()?->circle_id !== null
+                ? (int) $student->activeEnrollment->first()->circle_id
+                : null,
+            'active_circle_name' => $student->activeEnrollment->first()?->circle?->name,
         ];
     }
 }

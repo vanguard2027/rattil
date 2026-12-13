@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="page-heading">
-    <div><h2>{{ $student->user->name }}</h2><p>تفاصيل الملف والرسائل المرسلة لحساب الطالب.</p></div>
+    <div><h2>{{ $student->full_name }}</h2><p>تفاصيل الملف والرسائل المرسلة لحساب الطالب.</p></div>
     <div class="d-flex gap-2"><a class="btn btn-outline-secondary" href="{{ route('admin.students.index') }}">قائمة الطلاب</a><a class="btn btn-brand" href="{{ route('admin.students.edit', $student) }}">تعديل البيانات</a><form method="POST" action="{{ route('admin.students.destroy', $student) }}" onsubmit="return confirm('أرشفة الطالب وإيقاف حسابه؟ ستبقى سجلاته محفوظة ويمكن استعادته من الأرشيف.')">@csrf @method('DELETE')<button class="btn btn-outline-danger">أرشفة الطالب</button></form></div>
 </div>
 
@@ -13,6 +13,8 @@
         <section class="data-panel h-100">
             <h3>البيانات الإدارية والشخصية</h3>
             <dl class="student-details-grid">
+                <dt>الاسم الرباعي</dt><dd>{{ $student->full_name }}</dd>
+                <dt>رقم الهوية</dt><dd dir="ltr">{{ $student->national_id ?: 'غير مسجل' }}</dd>
                 <dt>اسم المستخدم</dt><dd dir="ltr">{{ $student->user->username }}</dd>
                 <dt>حالة الحساب</dt><dd>{{ $student->user->is_active ? 'نشط' : 'موقوف' }}</dd>
                 <dt>المرحلة الدراسية</dt><dd>{{ ['primary' => 'ابتدائي', 'intermediate' => 'إعدادي', 'secondary' => 'ثانوي'][$student->education_stage] ?? 'غير محددة' }}</dd>

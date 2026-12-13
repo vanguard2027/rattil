@@ -7,7 +7,7 @@
     <div class="welcome-panel">
         <div>
             <span class="eyebrow">رحلتك في الحفظ</span>
-            <h2>مرحبًا، {{ auth()->user()->name }}</h2>
+            <h2>مرحبًا، {{ auth()->user()->student?->given_name ?: auth()->user()->name }}</h2>
             <p>ملخص الحلقة والحضور وسجل التسميع الخاص بك.</p>
         </div>
     </div>
@@ -20,6 +20,12 @@
                     <p class="text-muted mb-0">{{ $student->birth_date && $student->address && $student->school && $student->grade ? 'يمكنكم مراجعة بيانات الطالب وتعديلها.' : 'يرجى إكمال بيانات الطالب الشخصية والتعليمية.' }}</p>
                 </div>
                 <a class="btn btn-brand" href="{{ route('student.profile.edit') }}">{{ $student->birth_date && $student->address && $student->school && $student->grade ? 'تعديل البيانات' : 'إكمال البيانات' }}</a>
+            </div>
+        </section>
+        <section class="data-panel mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div><h3 class="mb-1">الخطة الأسبوعية</h3><p class="text-muted mb-0">موضع بدايتك وهدفك الأسبوعي وإنجازك وتقاريرك السابقة.</p></div>
+                <a class="btn btn-outline-brand" href="{{ route('student.weekly-plan') }}">عرض خطتي الأسبوعية</a>
             </div>
         </section>
         <section class="data-panel mb-4">

@@ -20,7 +20,8 @@ document.addEventListener('DOMContentLoaded', function () {
             search.addEventListener('input', function () {
                 const term = search.value.trim().toLocaleLowerCase();
                 options.forEach(function (option) {
-                    option.hidden = !option.textContent.toLocaleLowerCase().includes(term);
+                    const haystack = ((option.dataset.search || '') + ' ' + option.textContent).toLocaleLowerCase();
+                    option.hidden = !haystack.includes(term);
                 });
                 update();
             });

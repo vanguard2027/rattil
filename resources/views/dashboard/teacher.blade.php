@@ -15,6 +15,7 @@
     <div class="rt-actions">
         <a href="{{ route('attendance.create') }}" class="btn btn-brand">فتح سجل حصة</a>
         <a href="{{ route('memorization.create') }}" class="btn btn-outline-brand">تسجيل تسميع</a>
+        <a href="{{ route('weekly-reports.index') }}" class="btn btn-outline-brand">المتابعة الأسبوعية</a>
     </div>
 
     <h3 class="rt-sec-title">حلقاتك</h3>

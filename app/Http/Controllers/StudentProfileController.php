@@ -16,7 +16,10 @@ class StudentProfileController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'father_name' => ['required', 'string', 'max:100'],
+            'grandfather_name' => ['required', 'string', 'max:100'],
+            'family_name' => ['required', 'string', 'max:100'],
             'birth_date' => ['required', 'date', 'before_or_equal:today'],
             'address' => ['required', 'string', 'max:255'],
             'school' => ['required', 'string', 'max:255'],
@@ -31,8 +34,11 @@ class StudentProfileController extends Controller
             abort(404);
         }
 
-        $student->user->update(['name' => $data['name']]);
-        $student->update(collect($data)->except('name')->all());
+        $student->user->update(['name' => implode(' ', [
+            trim($data['first_name']), trim($data['father_name']),
+            trim($data['grandfather_name']), trim($data['family_name']),
+        ])]);
+        $student->update($data);
 
         return redirect()->route('student.dashboard')->with('status', 'تم حفظ البيانات الشخصية والتعليمية.');
     }

@@ -1,5 +1,7 @@
-{{-- رابط تحميل التطبيق: يُنسخ أحدث APK إلى public/download/rattil.apk عبر scripts/update-apk.ps1 --}}
-@php $rtDownloadUrl = asset('download/rattil.apk'); @endphp
+{{-- رابط تحميل التطبيق: ملف APK مستضاف على Google Drive (حد الاستضافة 10MB لا يقبل الـ APK).
+     الرابط بصيغة التحميل المباشر drive.usercontent.google.com لتجاوز صفحة فحص الفيروسات.
+     عند نشر إصدار جديد: ارفع rattil.apk إلى Drive وغيّر قيمة id هنا وفي config/rattil_app.php --}}
+@php $rtDownloadUrl = 'https://drive.usercontent.google.com/download?id=1e50F5_zJSoO-4bNaJIfVKVI1FyWz59N0&export=download&confirm=t'; @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>

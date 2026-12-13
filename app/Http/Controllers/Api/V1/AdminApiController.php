@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -58,6 +59,7 @@ class AdminApiController extends Controller
             ->join('students', 'students.id', '=', 'attendance_records.student_id')
             ->join('users', 'users.id', '=', 'students.user_id')
             ->join('class_sessions', 'class_sessions.id', '=', 'attendance_records.class_session_id')
+            ->when(Schema::hasColumn('class_sessions', 'deleted_at'), fn ($query) => $query->whereNull('class_sessions.deleted_at'))
             ->whereDate('class_sessions.session_date', '>=', $from)
             ->whereDate('class_sessions.session_date', '<=', $to)
             ->groupBy('students.id', 'users.name')
@@ -91,10 +93,7 @@ class AdminApiController extends Controller
         $students = Student::with(['user', 'activeEnrollment.circle'])
             ->when(
                 $request->filled('q'),
-                fn ($query) => $query->whereHas(
-                    'user',
-                    fn ($users) => $users->where('name', 'like', '%'.$request->q.'%')->orWhere('username', 'like', '%'.$request->q.'%')
-                )
+                fn ($query) => $query->searchName($request->q)
             )
             ->when($request->filled('stage'), fn ($query) => $query->where('education_stage', $request->stage))
             ->orderByRaw("CASE education_stage WHEN 'primary' THEN 1 WHEN 'intermediate' THEN 2 WHEN 'secondary' THEN 3 ELSE 4 END")

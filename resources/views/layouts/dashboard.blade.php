@@ -181,16 +181,17 @@
         @if (in_array(auth()->user()->role, ['admin', 'teacher'], true))
             <a class="side-link {{ request()->routeIs('attendance.*') ? 'active' : '' }}" href="{{ route('attendance.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM8 3v4M16 3v4M9 13l2.2 2.2L15.5 11"/></svg> الحضور والغياب</a>
             <a class="side-link {{ request()->routeIs('memorization.*') ? 'active' : '' }}" href="{{ route('memorization.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v13M3 5.5C5 4.5 8 4.5 12 7c4-2.5 7-2.5 9-1.5V18c-2-1-5-1-9 1.5-4-2.5-7-2.5-9-1.5z"/></svg> الحفظ والمراجعة</a>
+            <a class="side-link {{ request()->routeIs('weekly-reports.*', 'weekly-minimums.*') ? 'active' : '' }}" href="{{ route('weekly-reports.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16M4 10h16M4 16h10M6 3v3M18 3v3"/></svg> المتابعة الأسبوعية</a>
+            <a class="side-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 7l-3 3"/></svg> التقارير الشاملة</a>
         @endif
-        @if (auth()->user()->role === 'admin')
-            <a class="side-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}" href="{{ route('admin.reports.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 7l-3 3"/></svg> التقارير</a>
+        @if (auth()->user()->role === 'student')
+            <a class="side-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 7l-3 3"/></svg> تقاريري</a>
         @endif
     </nav>
-    <div class="sidebar-note">مرحبًا بك في رحلتك مع رَتِّل</div>
 </aside>
 <div class="dashboard-main">
     <header class="topbar"><div><span class="text-muted small">{{ auth()->user()->role === 'admin' ? 'إدارة المركز' : (auth()->user()->role === 'teacher' ? 'مساحة المحفّظ' : 'مساحة الطالب') }}</span><h1 class="topbar-title">@yield('title')</h1></div>
-        <div class="user-menu"><span class="user-avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span><span class="d-none d-sm-inline">{{ auth()->user()->name }}</span><form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-outline-secondary btn-sm" type="submit">خروج</button></form></div>
+        <div class="user-menu">@php($accountDisplayName = auth()->user()->role === 'student' ? (auth()->user()->student?->short_name ?: auth()->user()->name) : auth()->user()->name)<span class="user-avatar">{{ mb_substr($accountDisplayName, 0, 1) }}</span><span class="d-none d-sm-inline">{{ $accountDisplayName }}</span><form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-outline-secondary btn-sm" type="submit">خروج</button></form></div>
     </header>
     @if (session('status'))
         <div class="flash-area">

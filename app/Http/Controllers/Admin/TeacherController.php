@@ -101,12 +101,18 @@ class TeacherController extends Controller
 
     public function create(): View { return view('admin.teachers.form', ['teacher' => new Teacher, 'editing' => false]); }
 
+    public function show(Teacher $teacher): View
+    {
+        $teacher->load(['user', 'circles']);
+        return view('admin.teachers.show', ['teacher' => $teacher]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/', ], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate($this->personalRules() + ['name' => ['nullable', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username'], 'password' => ['required', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/', ], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000']]);
         DB::transaction(function () use ($data) {
-            $user = User::create(['name' => $data['name'], 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_TEACHER, 'is_active' => true]);
-            $user->teacher()->create(collect($data)->only(['phone', 'qualification', 'notes'])->all());
+            $user = User::create(['name' => $this->fullNameFrom($data) ?: ($data['name'] ?? $data['username']), 'username' => $data['username'], 'password' => $data['password'], 'role' => User::ROLE_TEACHER, 'is_active' => true]);
+            $user->teacher()->create(collect($data)->only(['first_name', 'father_name', 'grandfather_name', 'family_name', 'national_id', 'birth_date', 'phone', 'qualification', 'notes'])->all());
         });
         return redirect()->route('admin.teachers.index')->with('status', 'تمت إضافة المحفّظ وحسابه.');
     }
@@ -115,11 +121,11 @@ class TeacherController extends Controller
 
     public function update(Request $request, Teacher $teacher): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/', ], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
+        $data = $request->validate($this->personalRules($teacher->id) + ['name' => ['nullable', 'string', 'max:255'], 'username' => ['required', 'alpha_dash', 'min:3', 'max:80', 'unique:users,username,'.$teacher->user_id], 'password' => ['nullable', 'string', 'min:4', 'max:4', 'regex:/^\d{4}$/', ], 'phone' => ['nullable', 'string', 'max:30'], 'qualification' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'], 'is_active' => ['nullable', 'boolean']]);
         DB::transaction(function () use ($data, $teacher) {
-            $teacher->user->update(collect($data)->only(['name', 'username'])->all() + ['is_active' => (bool) ($data['is_active'] ?? false)]);
+            $teacher->user->update(collect($data)->only(['username'])->all() + ['name' => $this->fullNameFrom($data) ?: ($data['name'] ?? $teacher->user->name), 'is_active' => (bool) ($data['is_active'] ?? false)]);
             if (! empty($data['password'])) $teacher->user->update(['password' => $data['password']]);
-            $teacher->update(collect($data)->only(['phone', 'qualification', 'notes'])->all());
+            $teacher->update(collect($data)->only(['first_name', 'father_name', 'grandfather_name', 'family_name', 'national_id', 'birth_date', 'phone', 'qualification', 'notes'])->all());
         });
         return redirect()->route('admin.teachers.index')->with('status', 'تم تحديث بيانات المحفّظ.');
     }
@@ -147,6 +153,37 @@ class TeacherController extends Controller
         });
 
         return back()->with('status', 'تمت أرشفة '.$teachers->count().' محفظين وإيقاف حساباتهم.');
+    }
+
+    /**
+     * Optional teacher personal data: four-part name, 9-digit national id
+     * (VARCHAR, unique) and birth date. All may stay empty at creation.
+     *
+     * @return array<string,array<int,mixed>>
+     */
+    private function personalRules(?int $ignoreTeacherId = null): array
+    {
+        return [
+            'first_name' => ['nullable', 'string', 'max:100'],
+            'father_name' => ['nullable', 'string', 'max:100'],
+            'grandfather_name' => ['nullable', 'string', 'max:100'],
+            'family_name' => ['nullable', 'string', 'max:100'],
+            'national_id' => ['nullable', 'string', 'regex:/^\d{9}$/', Rule::unique('teachers', 'national_id')->ignore($ignoreTeacherId)],
+            'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
+        ];
+    }
+
+    /** @param  array<string,mixed>  $data */
+    private function fullNameFrom(array $data): string
+    {
+        $parts = array_filter([
+            trim((string) ($data['first_name'] ?? '')),
+            trim((string) ($data['father_name'] ?? '')),
+            trim((string) ($data['grandfather_name'] ?? '')),
+            trim((string) ($data['family_name'] ?? '')),
+        ], fn (string $part) => $part !== '');
+
+        return implode(' ', $parts);
     }
 
     private function archiveTeacher(Teacher $teacher): void

@@ -9,6 +9,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(QuranPagesSeeder::class);
+
         $username = env('RATTIL_ADMIN_USERNAME');
         $password = env('RATTIL_ADMIN_PASSWORD');
 

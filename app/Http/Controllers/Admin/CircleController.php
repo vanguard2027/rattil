@@ -25,7 +25,8 @@ class CircleController extends Controller
             ->when($request->filled('q'), fn ($query) => $query->where('name', 'like', '%'.$request->q.'%'))
             ->when($request->filled('stage'), fn ($query) => $query->where('education_stage', $request->stage))
             ->orderedByEducationStage()->paginate(15)->withQueryString();
-        return view('admin.circles.index', compact('circles'));
+        $exportCircles = Circle::query()->orderBy('name')->get(['id', 'name']);
+        return view('admin.circles.index', compact('circles', 'exportCircles'));
     }
 
     public function create(): View { return view('admin.circles.form', ['circle' => new Circle, 'teachers' => Teacher::with('user')->get(), 'editing' => false]); }

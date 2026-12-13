@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\OperationsApiController;
 use App\Http\Controllers\Api\V1\StudentApiController;
 use App\Http\Controllers\Api\V1\StudentPortalApiController;
 use App\Http\Controllers\Api\V1\TeacherApiController;
+use App\Http\Controllers\Api\V1\WeeklyReportApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -94,6 +95,17 @@ Route::prefix('v1')->group(function () {
             Route::get('/memorization/options', [OperationsApiController::class, 'memorizationOptions']);
             Route::get('/memorization/previous', [OperationsApiController::class, 'memorizationPrevious']);
             Route::post('/memorization', [OperationsApiController::class, 'memorizationStore']);
+
+            // Weekly follow-up & evaluation (additive; existing endpoints unchanged)
+            Route::get('/weekly-reports', [WeeklyReportApiController::class, 'index']);
+            Route::post('/weekly-reports/generate', [WeeklyReportApiController::class, 'generate']);
+            Route::get('/weekly-reports/{report}', [WeeklyReportApiController::class, 'show']);
+            Route::post('/weekly-reports/{report}/refresh', [WeeklyReportApiController::class, 'refresh']);
+            Route::post('/weekly-reports/{report}/approve', [WeeklyReportApiController::class, 'approve']);
+            Route::put('/weekly-reports/{report}', [WeeklyReportApiController::class, 'updateNotes']);
+            Route::get('/weekly-minimums', [WeeklyReportApiController::class, 'minimums']);
+            Route::put('/weekly-minimums/{student}', [WeeklyReportApiController::class, 'updateMinimum']);
+            Route::get('/reports/monthly', [WeeklyReportApiController::class, 'monthly']);
         });
 
         // Teacher Portal API
@@ -109,6 +121,9 @@ Route::prefix('v1')->group(function () {
             Route::put('/profile', [StudentPortalApiController::class, 'updateProfile']);
             Route::get('/notifications', [StudentPortalApiController::class, 'notifications']);
             Route::post('/notifications/{message}/read', [StudentPortalApiController::class, 'markNotificationRead']);
+            Route::get('/weekly-plan', [WeeklyReportApiController::class, 'studentPlan']);
+            Route::get('/weekly-reports', [WeeklyReportApiController::class, 'studentReports']);
+            Route::get('/reports/monthly', [WeeklyReportApiController::class, 'studentMonthly']);
         });
     });
 });

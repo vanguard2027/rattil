@@ -11,7 +11,22 @@ class Teacher extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['user_id', 'phone', 'qualification', 'notes'];
+    protected $fillable = ['user_id', 'first_name', 'father_name', 'grandfather_name', 'family_name', 'national_id', 'birth_date', 'phone', 'qualification', 'notes'];
+
+    protected function casts(): array { return ['birth_date' => 'date']; }
+
+    /**
+     * Four-part teacher name for the teacher detail page; falls back to
+     * the account name when no parts were ever filled.
+     */
+    public function getFullNameAttribute(): string
+    {
+        $parts = array_filter([
+            $this->first_name, $this->father_name, $this->grandfather_name, $this->family_name,
+        ], fn ($part) => $part !== null && trim((string) $part) !== '');
+
+        return $parts !== [] ? implode(' ', array_map(fn ($part) => trim((string) $part), $parts)) : (string) ($this->user?->name ?? '');
+    }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
     public function circles(): HasMany { return $this->hasMany(Circle::class); }

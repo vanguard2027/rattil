@@ -37,7 +37,7 @@
         <a href="{{ route('admin.teachers.index') }}">إدارة المحفّظين <span>←</span></a>
         <a href="{{ route('admin.circles.index') }}">إدارة الحلقات <span>←</span></a>
         <a href="{{ route('attendance.index') }}">سجلات الحضور <span>←</span></a>
-        <a href="{{ route('admin.reports.index') }}">التقارير <span>←</span></a>
+        <a href="{{ route('weekly-reports.index') }}">المتابعة الأسبوعية <span>←</span></a>
     </nav>
 </div>
 @endsection

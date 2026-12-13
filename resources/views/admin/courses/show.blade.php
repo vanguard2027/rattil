@@ -28,9 +28,9 @@
                 </div>
                 <div class="bulk-student-list">
                     @forelse($students as $student)
-                        <label class="bulk-student-option" data-student-option>
+                        <label class="bulk-student-option" data-student-option data-search="{{ $student->full_name }} {{ $student->national_id }} {{ $student->user->username }}">
                             <input class="form-check-input" type="checkbox" name="student_ids[]" value="{{ $student->id }}">
-                            <span class="bulk-student-info"><strong>{{ $student->user->name }}</strong><small>{{ $student->user->username }} · {{ $student->education_stage ? \App\Models\Circle::EDUCATION_STAGES[$student->education_stage] : 'المرحلة غير محددة' }}</small></span>
+                            <span class="bulk-student-info"><strong>{{ $student->short_name }}</strong><small>{{ $student->user->username }} · {{ $student->education_stage ? \App\Models\Circle::EDUCATION_STAGES[$student->education_stage] : 'المرحلة غير محددة' }}</small></span>
                         </label>
                     @empty
                         <p class="text-muted small p-2 mb-0">لا يوجد طلاب متاحون لهذه الدورة.</p>
@@ -51,7 +51,7 @@
                     <tbody>
                         @forelse($course->enrollments as $enrollment)
                             <tr>
-                                <td>{{ $enrollment->student->user->name }}</td>
+                                <td>{{ $enrollment->student?->short_name ?? '—' }}</td>
                                 <td>{{ $enrollment->enrolled_at->format('Y-m-d') }}</td>
                                 <td><span class="status-pill status-on">نشط</span></td>
                                 <td>

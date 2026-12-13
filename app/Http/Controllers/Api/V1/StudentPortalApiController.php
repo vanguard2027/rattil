@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\StudentMessage;
+use App\Services\WeeklyReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ class StudentPortalApiController extends Controller
                 'attendance_records' => [],
                 'memorization_records' => [],
                 'course_enrollments' => [],
+                'weekly_plan' => null,
             ]);
         }
 
@@ -62,6 +64,8 @@ class StudentPortalApiController extends Controller
             'attendance_records' => $attendanceRecords->map(fn ($r) => ApiTransformer::attendanceRecord($r))->values()->all(),
             'memorization_records' => $memorizationRecords->map(fn ($r) => ApiTransformer::memorizationRecord($r))->values()->all(),
             'course_enrollments' => $courseEnrollments->map(fn ($e) => ApiTransformer::courseEnrollment($e))->values()->all(),
+            // Additive key (existing clients ignore unknown fields): current-week plan preview computed server-side.
+            'weekly_plan' => ApiTransformer::weeklyReport(app(WeeklyReportService::class)->preview($student)),
         ]);
     }
 

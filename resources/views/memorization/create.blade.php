@@ -14,7 +14,7 @@
             <select class="form-select" id="student_id" name="student_id" required>
                 <option value="">اختر الطالب</option>
                 @foreach($students as $student)
-                    <option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->user->name }}</option>
+                    <option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->short_name ?: ('طالب #'.$student->id) }}</option>
                 @endforeach
             </select>
         </div>
@@ -34,7 +34,7 @@
                 <select class="form-select" id="teacher_id" name="teacher_id" required>
                     <option value="">اختر المحفّظ</option>
                     @foreach($teachers as $teacher)
-                        <option value="{{ $teacher->id }}" @selected((string) old('teacher_id') === (string) $teacher->id)>{{ $teacher->user->name }}</option>
+                        <option value="{{ $teacher->id }}" @selected((string) old('teacher_id') === (string) $teacher->id)>{{ $teacher->user?->name ?? ('محفّظ #'.$teacher->id) }}</option>
                     @endforeach
                 </select>
             </div>

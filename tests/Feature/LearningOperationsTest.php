@@ -39,7 +39,7 @@ class LearningOperationsTest extends TestCase
     public function test_admin_can_create_student_and_teacher_accounts(): void
     {
         $admin = $this->account(User::ROLE_ADMIN, 'admin-one');
-        $this->actingAs($admin)->post(route('admin.students.store'), ['name' => 'طالب تجريبي', 'username' => 'student-new', 'password' => '1234'])->assertRedirect(route('admin.students.index'));
+        $this->actingAs($admin)->post(route('admin.students.store'), ['first_name' => 'طالب', 'father_name' => 'تجريبي', 'grandfather_name' => 'الأول', 'family_name' => 'الحديث', 'national_id' => '100000001', 'username' => 'student-new', 'password' => '1234'])->assertRedirect(route('admin.students.index'));
         $this->assertDatabaseHas('users', ['username' => 'student-new', 'role' => 'student']);
         $this->assertDatabaseHas('students', ['user_id' => User::where('username', 'student-new')->value('id')]);
 
@@ -51,12 +51,12 @@ class LearningOperationsTest extends TestCase
     {
         $admin = $this->account(User::ROLE_ADMIN, 'admin-birthdate');
         $this->actingAs($admin)->post(route('admin.students.store'), [
-            'name' => 'طالب اليوم', 'username' => 'student-today', 'password' => '1234', 'birth_date' => today()->toDateString(),
+            'first_name' => 'طالب', 'father_name' => 'اليوم', 'grandfather_name' => 'الأول', 'family_name' => 'الحديث', 'national_id' => '100000002', 'username' => 'student-today', 'password' => '1234', 'birth_date' => today()->toDateString(),
         ])->assertRedirect(route('admin.students.index'));
         $this->assertDatabaseHas('students', ['user_id' => User::where('username', 'student-today')->value('id')]);
 
         $this->from(route('admin.students.create'))->post(route('admin.students.store'), [
-            'name' => 'طالب المستقبل', 'username' => 'student-future', 'password' => '1234', 'birth_date' => today()->addDay()->toDateString(),
+            'first_name' => 'طالب', 'father_name' => 'المستقبل', 'grandfather_name' => 'الأول', 'family_name' => 'الحديث', 'national_id' => '100000003', 'username' => 'student-future', 'password' => '1234', 'birth_date' => today()->addDay()->toDateString(),
         ])->assertRedirect(route('admin.students.create'))->assertSessionHasErrors('birth_date');
         $this->get(route('admin.students.create'))->assertSee('يجب أن يكون تاريخ الميلاد');
     }
@@ -139,7 +139,7 @@ class LearningOperationsTest extends TestCase
 
         $this->assertSame(2, ClassSession::count());
         $this->actingAs($admin)->get(route('admin.reports.index', ['from' => $yesterday, 'to' => $today]))
-            ->assertOk()->assertSee($student->user->name)->assertSee('50.0');
+            ->assertOk()->assertSee($student->fresh()->short_name)->assertSee('50.0');
     }
 
     public function test_archived_student_can_be_restored_and_reactivated(): void
@@ -316,13 +316,22 @@ class LearningOperationsTest extends TestCase
         $this->get(route('admin.circles.show', $second))->assertOk()->assertDontSee('سجل الانتقالات');
     }
 
-    public function test_student_create_form_has_name_field_and_uses_it(): void
+    public function test_student_create_form_has_four_name_parts_and_national_id_and_uses_them(): void
     {
         $admin = $this->account(User::ROLE_ADMIN, 'admin-student-name');
 
-        $this->actingAs($admin)->get(route('admin.students.create'))->assertOk()->assertSee('اسم الطالب');
+        $this->actingAs($admin)->get(route('admin.students.create'))->assertOk()
+            ->assertSee('الاسم الأول')->assertSee('اسم الأب')->assertSee('اسم الجد')
+            ->assertSee('اسم العائلة')->assertSee('رقم الهوية');
 
-        $this->post(route('admin.students.store'), ['name' => 'محمد أحمد', 'username' => 'mohammed-a', 'password' => '1234'])->assertRedirect(route('admin.students.index'));
-        $this->assertDatabaseHas('users', ['username' => 'mohammed-a', 'name' => 'محمد أحمد']);
+        $this->post(route('admin.students.store'), [
+            'first_name' => 'محمد', 'father_name' => 'أحمد', 'grandfather_name' => 'خالد', 'family_name' => 'النجار',
+            'national_id' => '012345678', 'username' => 'mohammed-a', 'password' => '1234',
+        ])->assertRedirect(route('admin.students.index'));
+        $this->assertDatabaseHas('users', ['username' => 'mohammed-a', 'name' => 'محمد أحمد خالد النجار']);
+        $this->assertDatabaseHas('students', [
+            'first_name' => 'محمد', 'father_name' => 'أحمد', 'grandfather_name' => 'خالد',
+            'family_name' => 'النجار', 'national_id' => '012345678',
+        ]);
     }
 }

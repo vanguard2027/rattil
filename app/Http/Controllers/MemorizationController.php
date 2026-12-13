@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Circle;
+use App\Models\CircleEnrollment;
 use App\Models\MemorizationRecord;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -17,8 +18,40 @@ class MemorizationController extends Controller
 {
     public function index(Request $request): View
     {
-        $records = MemorizationRecord::with(['student.user', 'teacher.user', 'circle'])->when($request->user()->role === 'teacher', fn ($query) => $query->where('teacher_id', $request->user()->teacher?->id))->latest('recited_at')->paginate(20)->withQueryString();
-        return view('memorization.index', compact('records'));
+        $archived = $request->boolean('archived');
+        $records = MemorizationRecord::with(['student.user', 'teacher.user', 'circle'])
+            ->when($archived, fn ($query) => $query->onlyTrashed())
+            ->when($request->user()->role === 'teacher', fn ($query) => $query->where('teacher_id', $request->user()->teacher?->id))
+            ->orderByDesc('updated_at')->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate(20)->withQueryString();
+        return view('memorization.index', compact('records', 'archived'));
+    }
+
+    /** Archive (soft delete) a memorization record; the row and its links are kept. */
+    public function archive(Request $request, MemorizationRecord $record): RedirectResponse
+    {
+        $this->authorizeRecord($request, $record);
+        $record->delete();
+
+        return redirect()->route('memorization.index')->with('status', 'تمت أرشفة سجل التسميع.');
+    }
+
+    /** Restore an archived memorization record. Active records cannot be restored twice. */
+    public function restore(Request $request, int $record): RedirectResponse
+    {
+        $existing = MemorizationRecord::onlyTrashed()->findOrFail($record);
+        $this->authorizeRecord($request, $existing);
+        $existing->restore();
+
+        return redirect()->route('memorization.index')->with('status', 'تمت استعادة سجل التسميع.');
+    }
+
+    private function authorizeRecord(Request $request, MemorizationRecord $record): void
+    {
+        if ($request->user()->role === 'teacher') {
+            $teacherId = $record->teacher_id ?? $record->circle?->teacher_id;
+            abort_unless($teacherId && $request->user()->teacher && (int) $teacherId === (int) $request->user()->teacher->id, 403);
+        }
     }
 
     public function create(Request $request): View
@@ -90,6 +123,15 @@ class MemorizationController extends Controller
         $maxAyah = config('quran.surahs')[$data['surah']];
         if ($data['to_ayah'] > $maxAyah) {
             throw ValidationException::withMessages(['to_ayah' => 'رقم الآية يتجاوز آخر آية في السورة المختارة.']);
+        }
+
+        if (empty($data['circle_id'])) {
+            $data['circle_id'] = CircleEnrollment::query()
+                ->where('student_id', $data['student_id'])
+                ->whereDate('started_at', '<=', $data['recited_at'])
+                ->where(fn ($ends) => $ends->whereNull('ended_at')->orWhereDate('ended_at', '>=', $data['recited_at']))
+                ->orderByDesc('started_at')
+                ->value('circle_id');
         }
 
         MemorizationRecord::create($data);

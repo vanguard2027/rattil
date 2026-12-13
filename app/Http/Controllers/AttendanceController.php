@@ -7,6 +7,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Circle;
 use App\Models\ClassSession;
 use App\Models\Student;
+use App\Services\GroupRecitationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,10 +19,14 @@ class AttendanceController extends Controller
 {
     public function index(Request $request): View
     {
-        $sessions = ClassSession::with('circle.teacher.user', 'approver')->when($request->user()->role === 'teacher', fn ($query) => $query->whereHas('circle', fn ($circles) => $circles->where('teacher_id', $request->user()->teacher?->id)))
-            ->latest('session_date')->paginate(20)->withQueryString();
+        $archived = $request->boolean('archived');
+        $sessions = ClassSession::with('circle.teacher.user', 'approver')
+            ->when($archived, fn ($query) => $query->onlyTrashed())
+            ->when($request->user()->role === 'teacher', fn ($query) => $query->whereHas('circle', fn ($circles) => $circles->where('teacher_id', $request->user()->teacher?->id)))
+            ->orderByDesc('updated_at')->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate(20)->withQueryString();
         $circles = Circle::where('is_active', true)->when($request->user()->role === 'teacher', fn ($query) => $query->where('teacher_id', $request->user()->teacher?->id))->orderedByEducationStage()->get();
-        return view('attendance.index', compact('sessions', 'circles'));
+        return view('attendance.index', compact('sessions', 'circles', 'archived'));
     }
 
     public function create(Request $request): View
@@ -36,17 +41,23 @@ class AttendanceController extends Controller
         $circle = Circle::findOrFail($data['circle_id']);
         $this->authorizeCircle($request, $circle);
         if (! $circle->is_active) throw ValidationException::withMessages(['circle_id' => 'الحلقة غير نشطة.']);
+        if (ClassSession::onlyTrashed()->where('circle_id', $circle->id)->whereDate('session_date', $data['session_date'])->exists()) {
+            throw ValidationException::withMessages(['session_date' => 'يوجد سجل حصة مؤرشف لهذا التاريخ. استعده من تبويب السجلات المؤرشفة أولًا.']);
+        }
         $session = ClassSession::firstOrCreate(['circle_id' => $circle->id, 'session_date' => $data['session_date']], ['status' => 'draft']);
         if (! $session->wasRecentlyCreated) throw ValidationException::withMessages(['session_date' => 'يوجد سجل حصة لهذا التاريخ بالفعل.']);
         return redirect()->route('attendance.show', $session)->with('status', 'تم فتح سجل الحصة. راجع القائمة ثم اعتمدها لحفظ الحضور.');
     }
 
-    public function show(Request $request, ClassSession $attendance): View
+    public function show(Request $request, ClassSession $attendance, GroupRecitationService $groupRecitation): View
     {
         $this->authorizeCircle($request, $attendance->circle);
         $attendance->load(['circle', 'approver', 'attendanceRecords.student.user', 'attendanceRecords.adjustments.editor']);
         $students = $this->studentsForDate($attendance)->with('user')->orderBy('id')->get();
-        return view('attendance.show', ['session' => $attendance, 'students' => $students]);
+        $recitationPreviews = $attendance->status === 'approved' ? $groupRecitation->previewForSession($attendance) : [];
+        $recitationSummary = $attendance->status === 'approved' ? $groupRecitation->recitationSummaryForSession($attendance) : [];
+
+        return view('attendance.show', ['session' => $attendance, 'students' => $students, 'recitationPreviews' => $recitationPreviews, 'recitationSummary' => $recitationSummary]);
     }
 
     public function approve(Request $request, ClassSession $attendance): RedirectResponse
@@ -93,13 +104,32 @@ class AttendanceController extends Controller
     {
         $this->authorizeCircle($request, $attendance->circle);
         if ($attendance->status !== 'draft') throw ValidationException::withMessages(['attendance' => 'لا يمكن حذف حصة معتمدة.']);
-        $attendance->delete();
+        $attendance->forceDelete();
         return redirect()->route('attendance.index')->with('status', 'تم إلغاء سجل الحصة غير المعتمد.');
     }
 
-    private function authorizeCircle(Request $request, Circle $circle): void
+    /** Archive (soft delete) a session record; relations and attendance rows are kept. */
+    public function archive(Request $request, ClassSession $attendance): RedirectResponse
     {
-        if ($request->user()->role === 'teacher') abort_unless($request->user()->teacher && (int) $circle->teacher_id === (int) $request->user()->teacher->id, 403);
+        $this->authorizeCircle($request, $attendance->circle);
+        $attendance->delete();
+
+        return redirect()->route('attendance.index')->with('status', 'تمت أرشفة سجل الحصة.');
+    }
+
+    /** Restore an archived session record. Active records cannot be restored twice. */
+    public function restore(Request $request, int $attendance): RedirectResponse
+    {
+        $session = ClassSession::onlyTrashed()->findOrFail($attendance);
+        $this->authorizeCircle($request, $session->circle);
+        $session->restore();
+
+        return redirect()->route('attendance.index')->with('status', 'تمت استعادة سجل الحصة.');
+    }
+
+    private function authorizeCircle(Request $request, ?Circle $circle): void
+    {
+        if ($request->user()->role === 'teacher') abort_unless($circle && $request->user()->teacher && (int) $circle->teacher_id === (int) $request->user()->teacher->id, 403);
     }
 
     private function studentsForDate(ClassSession $session)
